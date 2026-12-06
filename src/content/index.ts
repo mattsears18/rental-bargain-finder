@@ -1,5 +1,6 @@
 import { cardElements, ingestSearchResponse, readPage, type PageSnapshot } from "./adapter";
 import { displayBadge, isProvisional, QUICK_TOOLTIP } from "../lib/score-label";
+import { shouldRepublish } from "../lib/work-queue";
 
 type ScoreMap = Record<string, { badge: string; score: number; final?: boolean }>;
 
@@ -66,9 +67,11 @@ function tick() {
   const keys = snap.results.map((r) => r.key).join(",");
   const sig = `${location.href}|${snap.results.length}|${snap.current?.key ?? ""}|${keys.length}`;
   const pending = document.querySelector(".bf-badge[data-state='pending']") != null;
+  const provisional = document.querySelector(".bf-badge[data-final='0']") != null;
   const now = Date.now();
-  // Re-publish when the page changed, or every 15 s while badges are still waiting (the service worker may have restarted).
-  if (sig !== lastSig || (pending && now - lastPublish > 15_000)) {
+  // Re-publish when the page changed, or every 15 s while any badge is still waiting *or still Quick*.
+  // (A quick score sets data-state=scored, so only watching "pending" left the SW asleep and the queue stalled.)
+  if (shouldRepublish({ sig, lastSig, pending, provisional, now, lastPublish })) {
     lastSig = sig;
     lastPublish = now;
     void publish(snap);

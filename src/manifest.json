@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Bargain Finder",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Scores Zillow listings in Madison and Fayette Counties, KY using official Fayette sales, county parcels, and public land-data APIs. Personal use only.",
   "icons": {
     "16": "icons/icon16.png",
@@ -26,6 +26,7 @@
   },
   "permissions": [
     "storage",
+    "alarms",
     "sidePanel",
     "unlimitedStorage"
   ],

@@ -6,7 +6,8 @@ import { scoreListing } from "../lib/score";
 import { buildScoreInput } from "../lib/score-input";
 import { FINAL_MAX_AGE_MS, canReuse, inputSig, richness, stripGeometry, type FinalRecord } from "../lib/final";
 import { mergeInto, sanitize } from "../lib/export";
-import { MAX_SAVED, SAVED_KEY, FINALS_KEY, prune, toRecord, upsert, type SavedListing, type SavedMap, type Stage } from "../lib/store";
+import { MAX_SAVED, SAVED_KEY, FINALS_KEY, listingFromSaved, prune, toRecord, upsert, type SavedListing, type SavedMap, type Stage } from "../lib/store";
+import { planWork, recoverLandState, viewStats } from "../lib/work-queue";
 import type { BargainScore, LandCheck, Listing } from "../lib/types";
 import type { PageSnapshot } from "../content/adapter";
 
@@ -33,6 +34,10 @@ const LAND_CONCURRENCY = 2; // each land check already makes ~8 requests, thrott
 /** Slope is the slowest public lookup: only listings that still have a shot at the top (or the one being viewed) get it. */
 const SLOPE_MIN_SCORE = 40;
 const MAX_SCORES_IN_MEMORY = 3000;
+const WORK_KEY = "work";
+const WORK_ALARM = "bf-work";
+/** Hung public APIs must not pin a worker forever; a stalled worker is how the rest of the queue stops updating. */
+const LAND_TIMEOUT_MS = 25_000;
 
 const analyses = new Map<string, Analysis>();
 const scores = new Map<string, ScoreEntry>();
@@ -45,18 +50,27 @@ let slopeWorkers = 0;
 let landTrouble = 0; // consecutive land checks where several public services failed: back off instead of hammering them
 let saved: SavedMap = {};
 let finals: Record<string, FinalRecord> = {};
+/** Listings we still owe a land/slope check, including ones no longer on the current Zillow page. */
+let workListings: Record<string, Listing> = {};
+let snapshotGate: Promise<void> = Promise.resolve();
+let resuming = false;
 
 const ready = (async () => {
   try {
-    const st = await chrome.storage.local.get(["scores", "snapshot", SAVED_KEY, FINALS_KEY]);
+    const st = await chrome.storage.local.get(["scores", "snapshot", SAVED_KEY, FINALS_KEY, WORK_KEY]);
     if (st.scores) for (const [k, v] of Object.entries(st.scores as ScoreMap)) scores.set(k, v);
     if (st[SAVED_KEY] && typeof st[SAVED_KEY] === "object") saved = st[SAVED_KEY] as SavedMap;
     if (st[FINALS_KEY] && typeof st[FINALS_KEY] === "object") finals = st[FINALS_KEY] as Record<string, FinalRecord>;
+    const work = st[WORK_KEY] as { landQueue?: string[]; slopeQueue?: string[]; listings?: Record<string, Listing> } | undefined;
+    if (work?.listings) workListings = work.listings;
+    if (Array.isArray(work?.landQueue)) landQueue = work.landQueue;
+    if (Array.isArray(work?.slopeQueue)) slopeQueue = work.slopeQueue;
     void cachePruneExpired();
     if (st.snapshot && !snapshot) snapshot = st.snapshot as PageSnapshot;
   } catch {
     // storage unavailable in tests
   }
+  void resumeWork();
 })();
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -64,7 +78,15 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 chrome.runtime.onStartup.addListener(() => {
   void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+  void resumeWork();
 });
+try {
+  chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === WORK_ALARM) void resumeWork();
+  });
+} catch {
+  // alarms not available in some test environments
+}
 
 function scoreNow(a: Analysis, comps: Awaited<ReturnType<typeof getComps>>["comps"]) {
   const input = buildScoreInput(a.listing, a.land, comps);
@@ -245,17 +267,38 @@ function commitSeen(a: Analysis) {
 }
 
 /** Phase 2: land checks (flood, soils, slope, EPA, parcel, ACS/FHFA, frontage), then re-score. */
+async function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      p,
+      new Promise<T>((_, rej) => {
+        t = setTimeout(() => rej(new Error(`${label} timed out`)), ms);
+      }),
+    ]);
+  } finally {
+    if (t) clearTimeout(t);
+  }
+}
+
 async function phase2(key: string) {
   const a = analyses.get(key);
   if (!a || a.landState !== "pending") return;
   const { lat, lon } = a.listing;
   if (lat == null || lon == null) {
+    // Nothing we can look up: finish as a final score (or no-score) instead of leaving a Quick badge forever.
     a.landState = "done";
+    a.slopeState = "done";
+    a.landAt = Date.now();
+    a.land = { errors: [], epaSites: [], unavailable: ["land checks"] };
+    const comps = await compsFor(a.listing);
+    apply(a, scoreNow(a, comps.comps));
     return;
   }
   a.landState = "running";
+  a.updatedAt = Date.now();
   try {
-    a.land = await getLandCheck(lat, lon, { withSlope: false });
+    a.land = await withTimeout(getLandCheck(lat, lon, { withSlope: false }), LAND_TIMEOUT_MS, "land checks");
   } catch (e) {
     a.land = { errors: [e instanceof Error ? e.message : String(e)], epaSites: [], unavailable: ["land checks"] };
   }
@@ -278,7 +321,7 @@ async function phase3(key: string) {
   const a = analyses.get(key);
   if (!a || a.slopeState !== "pending") return;
   const { lat, lon } = a.listing;
-  const slope = lat != null && lon != null ? await getSlope(lat, lon).catch(() => undefined) : undefined;
+  const slope = lat != null && lon != null ? await withTimeout(getSlope(lat, lon), LAND_TIMEOUT_MS, "slope").catch(() => undefined) : undefined;
   a.slopeState = "done";
   if (a.land) {
     a.land.slopePct = slope?.pct;
@@ -318,13 +361,13 @@ async function slopePump() {
   slopeWorkers++;
   let done = 0;
   try {
-    // Wait for the land queue first so slope never delays the badges.
+    // Slope refines a score but must not wait for the whole land queue: with off-page work in
+    // the queue that delay left finished listings on a Quick badge (and blocked the current listing).
+    // The current listing goes first; other slopes run even while land checks continue (1 at a time).
     while (slopeQueue.length) {
-      if (landQueue.length || workers > 0) {
-        await new Promise((r) => setTimeout(r, 1500));
-        continue;
-      }
-      const key = slopeQueue.shift()!;
+      const current = snapshot?.current?.key;
+      const ix = current ? slopeQueue.indexOf(current) : -1;
+      const key = (ix >= 0 ? slopeQueue.splice(ix, 1)[0] : slopeQueue.shift())!;
       await phase3(key);
       done++;
       scheduleBroadcast();
@@ -339,6 +382,101 @@ async function slopePump() {
 function startPumps() {
   while (workers < LAND_CONCURRENCY && landQueue.length > workers) void pump();
   if (slopeWorkers === 0 && (slopeQueue.length || landQueue.length)) void slopePump();
+  void persistQueues();
+  void syncAlarm();
+}
+
+async function persistQueues() {
+  const listings: Record<string, Listing> = { ...workListings };
+  for (const k of new Set([...landQueue, ...slopeQueue])) {
+    const a = analyses.get(k);
+    if (a) listings[k] = slimListing(a.listing);
+  }
+  for (const k of Object.keys(listings)) {
+    const a = analyses.get(k);
+    if (a && isDone(a)) delete listings[k];
+  }
+  workListings = listings;
+  try {
+    await chrome.storage.local.set({ [WORK_KEY]: { landQueue, slopeQueue, listings } });
+  } catch {
+    // storage unavailable: in-memory queues still run in this SW lifetime
+  }
+}
+
+async function syncAlarm() {
+  const needed = landQueue.length > 0 || slopeQueue.length > 0 || [...analyses.values()].some((a) => !isDone(a));
+  try {
+    if (needed) await chrome.alarms.create(WORK_ALARM, { delayInMinutes: 0.5 });
+    else await chrome.alarms.clear(WORK_ALARM);
+  } catch {
+    // alarms permission missing in tests
+  }
+}
+
+function rememberListing(l: Listing) {
+  workListings[l.key] = slimListing(l);
+}
+
+function rebuildQueues() {
+  const page = snapshot ? (snapshot.current ? [snapshot.current, ...snapshot.results] : snapshot.results) : [];
+  const plan = planWork({
+    page,
+    currentKey: snapshot?.current?.key,
+    saved: Object.values(saved),
+    remembered: Object.values(workListings),
+    analysis: (k) => {
+      const a = analyses.get(k);
+      if (!a) return undefined;
+      return { landState: a.landState, slopeState: a.slopeState, score: a.score?.score };
+    },
+    scoreOf: (k) => scores.get(k)?.score ?? saved[k]?.score,
+  });
+  // Don't re-queue a key a worker in this SW is already processing.
+  const inFlight = new Set([...analyses.entries()].filter(([, a]) => a.landState === "running").map(([k]) => k));
+  landQueue = plan.landQueue.filter((k) => !inFlight.has(k));
+  slopeQueue = plan.slopeQueue;
+  for (const l of plan.listings) rememberListing(l);
+}
+
+async function ensureWorkAnalyses() {
+  const page = snapshot ? (snapshot.current ? [snapshot.current, ...snapshot.results] : [...snapshot.results]) : [];
+  const candidates: Listing[] = [
+    ...page,
+    ...Object.values(saved).filter((s) => !s.final).map(listingFromSaved),
+    ...Object.values(workListings),
+  ];
+  const seen = new Set<string>();
+  for (const l of candidates) {
+    if (!l?.key || seen.has(l.key)) continue;
+    seen.add(l.key);
+    const a = analyses.get(l.key);
+    if (a?.landState === "running" && workers > 0) continue;
+    if (a && isDone(a)) continue;
+    if (a && (a.landState === "pending" || a.slopeState === "pending")) continue;
+    if (!a && saved[l.key]?.final) continue;
+    await phase1(l);
+  }
+}
+
+/** Wake or recover: leftover "running" items become pending, off-page provisionals rejoin the queue, pumps start. */
+async function resumeWork() {
+  await ready;
+  if (resuming) return;
+  resuming = true;
+  try {
+    if (workers === 0) {
+      for (const a of analyses.values()) {
+        if (a.landState === "running") a.landState = recoverLandState(a.landState, 0);
+      }
+    }
+    await ensureWorkAnalyses();
+    rebuildQueues();
+    startPumps();
+    await broadcast();
+  } finally {
+    resuming = false;
+  }
 }
 
 let bcTimer: ReturnType<typeof setTimeout> | undefined;
@@ -376,9 +514,9 @@ function slimListing(l: Listing): Listing {
 
 function stats() {
   const all = snapshot?.results ?? [];
+  const view = viewStats(all.map((l) => scores.get(l.key) ?? {}));
   return {
-    total: all.length,
-    scored: all.filter((l) => (scores.get(l.key)?.score ?? -1) >= 0).length,
+    ...view,
     landDone: all.filter((l) => analyses.get(l.key)?.landState === "done").length,
     slopeDone: all.filter((l) => {
       const a = analyses.get(l.key);
@@ -409,31 +547,24 @@ async function handleSnapshot(snap: PageSnapshot) {
       if (!a.score) scores.delete(l.key);
     }
   }
-  // Phase 1 for everything on the page, immediately.
+  // Phase 1 for everything on the page, immediately, then any saved/off-page listing still waiting on a final score.
   for (const l of unique) await phase1(l);
+  await ensureWorkAnalyses();
   latest = snap.current ? analyses.get(snap.current.key) : undefined;
-  await broadcast();
-
-  // Phase 2 queue: rebuilt from this page every time, so work left over from a previous search or pan is dropped
-  // (it is picked up again if that listing comes back on screen). Listings with no badge yet (no Zestimate and no comps)
-  // need the ACS baseline from the land step, so they go first; the current listing is always first.
-  const hasBadge = (k: string) => (scores.get(k)?.score ?? -1) >= 0;
-  const pendingKeys = unique.map((l) => l.key).filter((k) => analyses.get(k)?.landState === "pending");
-  // After those, best phase-1 score first: with hundreds of listings the likely winners get their land checks first.
-  const byScore = (a: string, b: string) => (scores.get(b)?.score ?? -1) - (scores.get(a)?.score ?? -1);
-  landQueue = [
-    ...pendingKeys.filter((k) => k === snap.current?.key),
-    ...pendingKeys.filter((k) => k !== snap.current?.key && !hasBadge(k)),
-    ...pendingKeys.filter((k) => k !== snap.current?.key && hasBadge(k)).sort(byScore),
-  ];
-  const onPage = new Set(unique.map((l) => l.key));
-  slopeQueue = slopeQueue.filter((k) => onPage.has(k));
+  rebuildQueues();
   startPumps();
+  await broadcast();
+}
+
+/** One snapshot at a time so a late pan cannot clobber a queue mid-rebuild. */
+function enqueueSnapshot(snap: PageSnapshot) {
+  snapshotGate = snapshotGate.then(() => handleSnapshot(snap)).catch(() => undefined);
+  return snapshotGate;
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "PAGE_SNAPSHOT" && msg.snapshot) {
-    void handleSnapshot(msg.snapshot as PageSnapshot).then(() => undefined);
+    void enqueueSnapshot(msg.snapshot as PageSnapshot);
     sendResponse({ ok: true });
     return true;
   }

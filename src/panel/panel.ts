@@ -3,6 +3,7 @@ import type { BargainScore, Listing } from "../lib/types";
 import { parseImport, toCsv, toJson } from "../lib/export";
 import { filtersFromZillowUrl } from "../lib/zillow-filters";
 import { compareScores, displayBadge, isProvisional, QUICK_TOOLTIP, shortScoreLabel } from "../lib/score-label";
+import { formatViewStatus, viewStats } from "../lib/work-queue";
 import { progressFraction, progressMessage, type ProgressStats } from "./progress";
 import {
   DEFAULT_FILTERS,
@@ -236,9 +237,7 @@ function renderProgress(stats?: ProgressStats, settled?: number, analysis?: Anal
 
 function renderTop(listings: Listing[], scoreMap: ScoreMap, stats?: { total: number; scored: number; landDone: number }) {
   const status = document.getElementById("results-status")!;
-  status.textContent = stats
-    ? `${stats.total} listings in view · ${stats.scored} scored · land checks done for ${stats.landDone}`
-    : "";
+  status.textContent = listings.length ? formatViewStatus(viewStats(listings.map((l) => scoreMap[l.key] ?? {}))) : "";
   const ranked = listings
     .filter((l) => (scoreMap[l.key]?.score ?? -1) >= 0)
     .sort((a, b) => compareScores(scoreMap[a.key], scoreMap[b.key]))

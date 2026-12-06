@@ -119,6 +119,29 @@ export function isForSale(status?: string): boolean {
   return !status || !/SOLD|RENT|OTHER/i.test(status);
 }
 
+/** Enough of a listing to resume a land/slope check for a saved (possibly off-page) record. */
+export function listingFromSaved(s: SavedListing): Listing {
+  return {
+    key: s.key,
+    zpid: s.zpid,
+    address: s.address,
+    city: s.city,
+    zip: s.zip,
+    url: s.url,
+    lat: s.lat,
+    lon: s.lon,
+    listPrice: s.price,
+    zestimate: s.zestimate,
+    livingAreaSqft: s.sqft,
+    lotAcres: s.acres,
+    homeType: s.homeType,
+    daysOnMarket: s.dom,
+    beds: s.beds,
+    baths: s.baths,
+    status: s.status,
+  };
+}
+
 export function zillowUrl(l: { url?: string; zpid?: string }): string {
   if (l.url) return /^https?:/.test(l.url) ? l.url : `https://www.zillow.com${l.url.startsWith("/") ? "" : "/"}${l.url}`;
   return l.zpid ? `https://www.zillow.com/homedetails/${l.zpid}_zpid/` : "https://www.zillow.com/";
