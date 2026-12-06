@@ -33,7 +33,7 @@ for (const [label, url, file] of [
     const page = await open(url, file);
     await expect.poll(async () => (await badgeStats(page)).cards, { timeout: 20_000 }).toBeGreaterThanOrEqual(9);
     await expect.poll(async () => (await badgeStats(page)).pending, { timeout: 150_000 }).toBe(0);
-    await expect.poll(async () => (await badgeStats(page)).scored, { timeout: 5_000 }).toBeGreaterThanOrEqual(7);
+    await expect.poll(async () => (await badgeStats(page)).scored, { timeout: 5_000 }).toBeGreaterThanOrEqual(6); // the rest may be "No score" if a public service is down
     const stats = await badgeStats(page);
     console.log(label, JSON.stringify({ cards: stats.cards, scored: stats.scored, nodata: stats.nodata, texts: stats.texts }));
     expect(stats.badges).toBe(stats.cards); // exactly one badge per card
@@ -57,8 +57,8 @@ test("Richmond real detail markup populates the side panel", async () => {
   await expect.poll(async () => (await panelState(panel)).land, { timeout: 120_000 }).toMatch(/Flood/);
   const st = await panelState(panel);
   expect(st.address).toMatch(/Turner Rdg/);
-  expect(st.price).toMatch(/List price\s*\$[\d,]+/);
-  expect(st.price).toMatch(/Days on Zillow/);
+  expect(st.price).toMatch(/List price\s*\$294,900/);
+  expect(st.price).toMatch(/Expected price\s*\$[\d,]+/);
   await panel.screenshot({ path: join(shots, "replay-detail-richmond-panel.png"), fullPage: true });
   await panel.close();
   await page.close();
@@ -77,5 +77,40 @@ test("Lexington real detail markup populates the side panel", async () => {
   expect(st.price).toContain("$288,900");
   await panel.screenshot({ path: join(shots, "replay-detail-lexington-panel.png"), fullPage: true });
   await panel.close();
+  await page.close();
+});
+
+test("re-renders: badges come back after Zillow wipes them, and after a pan swaps in different real cards (stale JSON)", async () => {
+  test.setTimeout(300_000);
+  const page = await open("https://www.zillow.com/lexington-ky/", "lexington-search.html");
+  await expect.poll(async () => (await badgeStats(page)).scored, { timeout: 60_000 }).toBeGreaterThanOrEqual(9);
+
+  // 1. React re-render drops our badge nodes: they must be re-attached.
+  await page.evaluate(() => document.querySelectorAll(".bf-badge").forEach((b) => b.remove()));
+  expect((await badgeStats(page)).badges).toBe(0);
+  await expect.poll(async () => (await badgeStats(page)).scored, { timeout: 15_000 }).toBeGreaterThanOrEqual(9);
+
+  // 2. A pan changes the URL (SPA navigation) and swaps in cards the embedded JSON never listed.
+  //    Use the real cards from the Richmond capture as the "new" results.
+  const richmond = fixture("richmond-search.html");
+  await page.evaluate((html) => {
+    history.pushState({}, "", "/lexington-ky/?searchQueryState=%7B%22mapBounds%22%3A%7B%22west%22%3A-84.5%7D%7D");
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const incoming = [...doc.querySelectorAll("article[id^='zpid_']")];
+    const olds = [...document.querySelectorAll("article[id^='zpid_']")];
+    const parent = olds[0].parentElement!.parentElement!;
+    olds.forEach((o) => o.parentElement?.remove());
+    for (const a of incoming) {
+      const li = document.createElement("li");
+      li.appendChild(document.importNode(a, true));
+      parent.appendChild(li);
+    }
+  }, richmond);
+  await expect.poll(async () => (await badgeStats(page)).cards, { timeout: 10_000 }).toBe(9);
+  await expect.poll(async () => (await badgeStats(page)).pending, { timeout: 200_000 }).toBe(0);
+  const st = await badgeStats(page);
+  expect(st.badges).toBe(9);
+  expect(st.scored).toBeGreaterThanOrEqual(6);
+  console.log("after simulated pan", JSON.stringify({ cards: st.cards, scored: st.scored, nodata: st.nodata, texts: st.texts }));
   await page.close();
 });

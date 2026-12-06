@@ -39,7 +39,7 @@ The score is 0–100. Higher means a better bargain after land problems and sell
    - **Comps (Fayette):** official Fayette PVA 2026 sale prices bundled in the extension, joined to the LFUCG parcel layer on `PVANUM`, within about 1 mile and 24 months, same property class. Median sale price is used for homes (weekly reports do not include living area). Land uses $/acre when acreage is known; commercial uses $/sqft when present. Deeds marked Multiple Properties are excluded from the median.
    - **Comps (Madison, and Fayette fallback):** recently sold listings visible on the current Zillow page, used only in the browser.
    - **Zestimate:** read from the page you are viewing.
-   - **Area baseline:** Census ACS B25077 median home value for the block group, trended with the FHFA House Price Index (ZIP annual, then Lexington MSA or Kentucky quarterly).
+   - **Area baseline:** ACS 5-year B25077 median home value (block group from api.census.gov when its keyless quota allows, otherwise the tract from Esri's keyless Living Atlas copy), trended with the FHFA House Price Index (ZIP annual, then Lexington MSA or Kentucky quarterly). When the baseline is the *only* source, the base score is held between 35 and 65 because a tract median says little about one home.
 
 2. **Gap** = (expected − list) / expected. A 0% gap maps to a base of 50, 15% under to 80, 25% under to 100.
 
@@ -47,7 +47,7 @@ The score is 0–100. Higher means a better bargain after land problems and sell
 
 4. **Motivated-seller bonuses:** days on market > 1.5× / 2× the median of the current search (+5 / +8), price cuts (+3 each, +2 more if cuts total ≥ 10% of the original list, cap +10), keywords such as as-is, estate, auction, motivated (+5 once).
 
-5. **Output:** a 0–100 score, high/medium/low confidence, a one-line reason, and a badge like `81 · 8% under comps · out of flood zone`. Map pins are green at 70+, yellow at 40–69, red below 40.
+5. **Output:** a 0–100 score, high/medium/low confidence, a one-line reason, and a badge like `81 · 8% under comps · out of flood zone`. Map pins are green at 70+, yellow at 40–69, red below 40. A `~` before the number means low confidence. A grey “No score · not enough data” badge means no price source was available for that listing (nothing is left “Scoring…” forever).
 
 Weights and point values are starting defaults, not a fitted model. Tune them after using it on real listings.
 
@@ -59,9 +59,31 @@ All land and parcel calls go from the extension service worker to free public AP
 - Madison parcels: [County_Parcels MapServer layer 1](https://arcserver.madisoncountyky.us/arcgis/rest/services/County_Web_Maps/County_Parcels/MapServer/1) (~39k parcels)
 - Fayette PVA sales: [fayettepva.com/sales-reports](https://fayettepva.com/sales-reports/) (see below)
 - FEMA NFHL: `https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28`
-- USDA Soil Data Access, USGS EPQS/3DEP, EPA FRS / Envirofacts, Census Geocoder and ACS, FHFA HPI (bundled)
+- USDA Soil Data Access, EPA FRS / Envirofacts, Census Geocoder, FHFA HPI (bundled)
+- **Slope:** USGS 3DEP ImageServer `getSamples` (1 m lidar DEM, five points in one request, retried with backoff), falling back to Open-Meteo elevation (90 m DEM) when 3DEP is down. The old EPQS endpoint was dropped: it returned “Endpoint request timed out” and the extension aborted it. A circuit breaker skips 3DEP for two minutes after two failures. The panel shows which source was used.
+- **Road frontage:** Census TIGERweb local roads (layer 8) queried around the parcel boundary (vertices and edge midpoints, 30 m). Overpass was dropped because its public servers time out or return empty. Frontage only counts as “No” when the parcel polygon was available; otherwise it is left out of the score.
+- **ACS:** `api.census.gov` (keyless: about 500 requests per IP per day, then it redirects to “missing key”) with Esri's keyless ACS layer as the fallback.
 
-Responses are cached in `chrome.storage` and outgoing requests are rate-limited.
+Responses are cached in `chrome.storage` and outgoing requests are rate-limited per host.
+
+### How scoring stays polite to the APIs
+
+Cards are scored in three phases so badges appear fast and 40 cards do not hammer anything:
+
+1. **Phase 1, no network:** bundled Fayette sales (or on-page solds) plus Zillow's own Zestimate give the badge immediately.
+2. **Phase 2, land checks** for the current listing first, then the rest in page order, two at a time, throttled per host and cached for 7 days per coordinate (ACS cached per tract). Listings that had no phase-1 score go first.
+3. **Phase 3, slope** runs last at one at a time so a slow elevation service never delays a badge.
+
+If a service is down the panel says which checks were unavailable and offers **Retry unavailable checks**; the score simply ignores them. Errors are never shown as the main UI.
+
+## How the extension reads Zillow
+
+Prefer the page's embedded JSON, fall back to the DOM (see `src/content/adapter.ts`, tested against real captured pages):
+
+- **Search pages:** `__NEXT_DATA__ → props.pageProps.searchPageState.cat1.searchResults.listResults` has every listing in the first render (about 41) with `zpid`, `latLong`, `unformattedPrice`, `zestimate`, `daysOnZillow`, `priceChange`, lot size. Only about nine cards are in the DOM at first; the rest render as you scroll.
+- **Cards:** each `article#zpid_N` carries `data-hdp-srp-context` (URL-encoded JSON `homeInfo`), so badges match by zpid and cards read their own data after pagination or a map pan, when the embedded JSON is stale. The JSON is trusted only for the URL it was rendered for.
+- **Detail pages:** `__NEXT_DATA__ → componentProps.gdpClientCache` (a JSON string) → `property`; price history comes from the Price history table in the DOM when it has rendered.
+- A debounced MutationObserver re-attaches badges when Zillow re-renders cards.
 
 ## Fayette PVA sales bundle
 
@@ -100,8 +122,11 @@ Zillow’s terms prohibit scraping and reusing its data. This extension reads on
 ## Tests
 
 ```bash
-npm test              # vitest unit tests
-npx playwright test   # loads packaged/ in Chrome, uses fixtures; tries live zillow.com
+npm test               # vitest: scoring, comps, FHFA, and the adapter on REAL captured Zillow pages
+npm run test:live-apis # real public APIs (slope, frontage, parcels, flood, soils, ACS) at real coordinates
+npm run test:e2e       # loads packaged/ in Playwright Chromium and replays the real captured Zillow HTML
+npm run test:live      # live zillow.com through the extension (slow: loads are spaced out)
 ```
 
-Live Zillow is often bot-walled from a datacenter. Fixture tests still cover badges, the side panel, and the map, and land checks use real public APIs for the fixture coordinates (212 Desha Rd in Fayette and a Richmond, Madison pin).
+- `fixtures/live/*.html` are real zillow.com server responses (Lexington and Richmond searches, one detail page each), captured on 2026-12-05. The earlier hand-made fixtures were deleted.
+- `test:live` needs a display (it runs under `xvfb-run`) and uses a fresh browser profile. Zillow's PerimeterX protection rate-limits repeated loads from one IP (HTTP 403 “Access to this page has been denied”, or a “Press & Hold” check). The test waits and retries, records any block in `screenshots-qa/live-report.json`, and skips rather than passing falsely. It never tries to solve or evade the check.

@@ -115,7 +115,7 @@ export interface ScoreInput {
 }
 
 export interface ExpectedParts {
-  comps?: { value: number; weight: number; n: number; unit: "price" | "perSqft" | "perAcre" };
+  comps?: { value: number; weight: number; n: number; unit: "price" | "perSqft" | "perAcre"; sizeBlind?: boolean };
   zestimate?: { value: number; weight: number };
   baseline?: { value: number; weight: number };
 }

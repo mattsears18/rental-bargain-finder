@@ -144,3 +144,15 @@ describe("scoreListing — weights and penalties", () => {
     expect(result.confidence).toBe("low");
   });
 });
+
+describe("size-blind comps guard", () => {
+  it("keeps a plain median within 30% of the Zestimate and caps confidence at medium", () => {
+    const comps = Array.from({ length: 8 }, (_, i) => ({ price: 400_000 + i * 1000, distanceMi: 0.5, date: "2026-10-01", source: "fayette-pva" as const, propertyClass: "R" }));
+    const r = scoreListing({ listPrice: 135_000, livingAreaSqft: 1000, zestimate: 150_000, comps }, new Date("2026-12-05")) as import("../../src/lib/types").BargainScore;
+    // Without the guard expected would be ~0.65*403k + 0.35*150k = 314k (gap 57%, score 100).
+    expect(r.parts.expected.comps!.value).toBeCloseTo(195_000, 0);
+    expect(r.parts.expected.comps!.sizeBlind).toBe(true);
+    expect(r.confidence).toBe("medium");
+    expect(r.score).toBeLessThan(100);
+  });
+});

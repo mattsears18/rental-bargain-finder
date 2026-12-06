@@ -15,6 +15,7 @@ export interface Analysis {
   land?: LandCheck;
   landState: "pending" | "running" | "done";
   slopeState?: "pending" | "done";
+  landAt?: number;
   compsCount: number;
   compsPrimary?: string;
   updatedAt: number;
@@ -133,6 +134,7 @@ async function phase2(key: string) {
     a.land = { errors: [e instanceof Error ? e.message : String(e)], epaSites: [], unavailable: ["land checks"] };
   }
   a.landState = "done";
+  a.landAt = Date.now();
   a.slopeState = "pending";
   const comps = await compsFor(a.listing);
   apply(a, scoreNow(a, comps.comps));
@@ -164,7 +166,8 @@ async function pump() {
     while (landQueue.length) {
       const key = landQueue.shift()!;
       await phase2(key);
-      if (++done % 3 === 0) await broadcast();
+      done++;
+      scheduleBroadcast();
     }
   } finally {
     workers--;
@@ -187,7 +190,8 @@ async function slopePump() {
       }
       const key = slopeQueue.shift()!;
       await phase3(key);
-      if (++done % 3 === 0) await broadcast();
+      done++;
+      scheduleBroadcast();
     }
   } finally {
     slopeWorkers--;
@@ -198,6 +202,16 @@ async function slopePump() {
 function startPumps() {
   while (workers < LAND_CONCURRENCY && landQueue.length > workers) void pump();
   if (slopeWorkers === 0 && (slopeQueue.length || landQueue.length)) void slopePump();
+}
+
+let bcTimer: ReturnType<typeof setTimeout> | undefined;
+/** Badges update as each listing finishes, but at most ~3 broadcasts a second. */
+function scheduleBroadcast() {
+  if (bcTimer) return;
+  bcTimer = setTimeout(() => {
+    bcTimer = undefined;
+    void broadcast();
+  }, 300);
 }
 
 async function broadcast() {
@@ -245,23 +259,31 @@ async function handleSnapshot(snap: PageSnapshot) {
   const seen = new Set<string>();
   const unique = ordered.filter((l) => (seen.has(l.key) ? false : (seen.add(l.key), true)));
 
+  // A listing that finished its land checks with no score (a service was down) gets another go after two minutes.
+  for (const l of snap.results) {
+    const a = analyses.get(l.key);
+    if (a && a.landState === "done" && !a.score && a.landAt && Date.now() - a.landAt > 120_000) {
+      a.landState = "pending";
+      scores.delete(l.key);
+    }
+  }
   // Phase 1 for everything on the page, immediately.
   for (const l of unique) await phase1(l);
   latest = snap.current ? analyses.get(snap.current.key) : undefined;
   await broadcast();
 
-  // Phase 2 queue: the current listing first, then the rest in page order. Already-queued or finished keys are skipped.
-  const queued = new Set(landQueue);
-  const fresh = unique
-    .map((l) => l.key)
-    .filter((k) => !queued.has(k) && analyses.get(k)?.landState === "pending")
-    // Listings with no badge yet (no Zestimate and no comps) need the ACS baseline from the land step, so they go first.
-    .sort((a, b) => Number((scores.get(a)?.score ?? -1) >= 0) - Number((scores.get(b)?.score ?? -1) >= 0));
-  if (snap.current && fresh.includes(snap.current.key)) {
-    landQueue = [snap.current.key, ...landQueue, ...fresh.filter((k) => k !== snap.current!.key)];
-  } else {
-    landQueue = [...landQueue, ...fresh];
-  }
+  // Phase 2 queue: rebuilt from this page every time, so work left over from a previous search or pan is dropped
+  // (it is picked up again if that listing comes back on screen). Listings with no badge yet (no Zestimate and no comps)
+  // need the ACS baseline from the land step, so they go first; the current listing is always first.
+  const hasBadge = (k: string) => (scores.get(k)?.score ?? -1) >= 0;
+  const pendingKeys = unique.map((l) => l.key).filter((k) => analyses.get(k)?.landState === "pending");
+  landQueue = [
+    ...pendingKeys.filter((k) => k === snap.current?.key),
+    ...pendingKeys.filter((k) => k !== snap.current?.key && !hasBadge(k)),
+    ...pendingKeys.filter((k) => k !== snap.current?.key && hasBadge(k)),
+  ];
+  const onPage = new Set(unique.map((l) => l.key));
+  slopeQueue = slopeQueue.filter((k) => onPage.has(k));
   startPumps();
 }
 

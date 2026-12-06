@@ -85,8 +85,23 @@ export function compsEstimate(
   return { value: mid, n: comps.length, unit: "price" };
 }
 
+/**
+ * Fayette weekly reports have prices but no living area, so a homes comp is a plain median sale price. That ignores the
+ * size of THIS home (a $135k bungalow looks like a steal against a $400k median). When we only have a size-blind
+ * median and the page has a Zestimate, keep the comp within ±30% of it, and flag it so confidence is capped at medium.
+ */
+export const SIZE_BLIND_BAND = 0.3;
+
 function blendExpected(input: ScoreInput, used: Comp[]) {
-  const ce = compsEstimate(used, input);
+  let ce: ReturnType<typeof compsEstimate> & { sizeBlind?: boolean } = compsEstimate(used, input);
+  if (ce && ce.unit === "price" && input.livingAreaSqft) {
+    ce = { ...ce, sizeBlind: true };
+    if (input.zestimate && input.zestimate > 0) {
+      const lo = input.zestimate * (1 - SIZE_BLIND_BAND);
+      const hi = input.zestimate * (1 + SIZE_BLIND_BAND);
+      ce.value = Math.min(hi, Math.max(lo, ce.value));
+    }
+  }
   const baseline =
     input.acsMedian != null
       ? input.acsMedian * (input.fhfaFactor != null && input.fhfaFactor > 0 ? input.fhfaFactor : 1)
@@ -106,7 +121,7 @@ function blendExpected(input: ScoreInput, used: Comp[]) {
   const w = WEIGHTS[key];
   if (!w) return { expected: undefined as number | undefined, parts: {} as ExpectedParts, key };
   const parts: ExpectedParts = {};
-  if (w.comps && ce) parts.comps = { value: ce.value, weight: w.comps, n: ce.n, unit: ce.unit };
+  if (w.comps && ce) parts.comps = { value: ce.value, weight: w.comps, n: ce.n, unit: ce.unit, sizeBlind: ce.sizeBlind };
   if (w.zestimate && input.zestimate) parts.zestimate = { value: input.zestimate, weight: w.zestimate };
   if (w.baseline && baseline) parts.baseline = { value: baseline, weight: w.baseline };
   const expected =
@@ -262,12 +277,13 @@ export function scoreListing(input: ScoreInput, now = new Date()): BargainScore 
   const thinLand =
     input.propertyClass === "land" ||
     ((input.lotAcres ?? 0) >= 5 && !input.livingAreaSqft);
-  const confidence = confidenceFor(
+  let confidence = confidenceFor(
     used.length,
     input.zestimate != null,
     input.acsMedian != null,
     thinLand,
   );
+  if (parts.comps?.sizeBlind && confidence === "high") confidence = "medium";
   const result: BargainScore = {
     score,
     confidence,

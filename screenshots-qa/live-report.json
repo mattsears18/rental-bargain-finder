@@ -1,0 +1,33 @@
+{
+  "startedAt": "2026-12-06T00:55:24.565Z",
+  "lexington_search": {
+    "afterScroll": {
+      "cards": 15,
+      "badges": 15,
+      "scored": 14,
+      "nodata": 0,
+      "pending": 1,
+      "challenge": false,
+      "sample": [
+        "100 · 29% under comps",
+        "47 · 2% over comps",
+        "45 · 3% over comps",
+        "100 · 23% under comps",
+        "~53 · 1% over zestimate",
+        "0 · 42% over comps",
+        "58 · 4% under comps",
+        "67 · 8% under comps",
+        "11 · 26% over comps",
+        "75 · 12% under comps",
+        "100 · 30% under comps",
+        "59 · 5% under comps"
+      ]
+    },
+    "panel": {
+      "mapCount": "41 plotted · 24 scored",
+      "pins": 41,
+      "status": "41 listings in view · 41 scored · land checks done for 2"
+    },
+    "heatCanvas": 1
+  }
+}
