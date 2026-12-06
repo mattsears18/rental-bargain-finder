@@ -109,6 +109,21 @@ for (const [label, url, shot] of [
     r.heatCanvas = heatCanvas;
     expect(heatCanvas).toBeGreaterThan(0);
     await panel.screenshot({ path: join(shots, `live-${label}-heatmap.png`), fullPage: true });
+
+    // Top scored tab on live data: everything scored so far, ranked, with county and type.
+    r.sourceInfo = await panel.evaluate(async () => (await chrome.runtime.sendMessage({ type: "GET_RESULTS" }))?.sourceInfo);
+    await panel.click("#tab-top");
+    await expect.poll(async () => (await panelState(panel)).topRows, { timeout: 60_000 }).toBeGreaterThanOrEqual(10);
+    const topRows = await panel.evaluate(() =>
+      [...document.querySelectorAll("#top-rows .trow")].slice(0, 8).map((x) => ({
+        score: x.querySelector(".pill")?.textContent,
+        meta: x.querySelector(".tmeta")?.textContent,
+        provisional: x.classList.contains("prov"),
+        link: (x.querySelector("a") as HTMLAnchorElement | null)?.href,
+      })),
+    );
+    r.topScored = { rows: (await panelState(panel)).topRows, summary: (await panelState(panel)).topSummary, first: topRows };
+    await panel.screenshot({ path: join(shots, `live-${label}-top-scored.png`), fullPage: true });
     await panel.close();
 
     // Pagination and map pan are SPA navigations: Zillow answers them with an XHR that its PerimeterX protection challenges

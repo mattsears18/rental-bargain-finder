@@ -37,7 +37,7 @@ The score is 0–100. Higher means a better bargain after land problems and sell
    | One source | 1.00 on that source | | |
 
    - **Comps (Fayette):** official Fayette PVA 2026 sale prices bundled in the extension, joined to the LFUCG parcel layer on `PVANUM`, within about 1 mile and 24 months, same property class. Median sale price is used for homes (weekly reports do not include living area). Land uses $/acre when acreage is known; commercial uses $/sqft when present. Deeds marked Multiple Properties are excluded from the median.
-   - **Comps (Madison, and Fayette fallback):** recently sold listings visible on the current Zillow page, used only in the browser.
+   - **Comps:** Fayette PVA official sales near the property. Madison County has no official sales feed, so Madison listings use the Zestimate and the area baseline only. Sold listings that happen to be on the Zillow page are deliberately **not** used: they changed a property's score when the map moved.
    - **Zestimate:** read from the page you are viewing.
    - **Area baseline:** ACS 5-year B25077 median home value (block group from api.census.gov when its keyless quota allows, otherwise the tract from Esri's keyless Living Atlas copy), trended with the FHFA House Price Index (ZIP annual, then Lexington MSA or Kentucky quarterly). When the baseline is the *only* source, the base score is held between 35 and 65 because a tract median says little about one home.
 
@@ -45,11 +45,38 @@ The score is 0–100. Higher means a better bargain after land problems and sell
 
 3. **Land penalties** (proposed defaults): floodway −25, zone A/AE −15, shaded Zone X −5, slope ≥ 15% −12, slope 8–15% −6, septic very limited −15, somewhat limited −6, close serious EPA site −15, other nearby EPA site −8 (half that at 0.25–0.5 mi), no road frontage −12.
 
-4. **Motivated-seller bonuses:** days on market > 1.5× / 2× the median of the current search (+5 / +8), price cuts (+3 each, +2 more if cuts total ≥ 10% of the original list, cap +10), keywords such as as-is, estate, auction, motivated (+5 once).
+4. **Motivated-seller bonuses:** days on market > 1.5× / 2× a fixed 35-day area median (+5 / +8), price cuts (+3 each, +2 more if cuts total ≥ 10% of the original list, cap +10), keywords such as as-is, estate, auction, motivated (+5 once).
 
 5. **Output:** a 0–100 score, high/medium/low confidence, a one-line reason, and a badge like `81 · 8% under comps · out of flood zone`. Map pins are green at 70+, yellow at 40–69, red below 40. A `~` before the number means low confidence. A grey “No score · not enough data” badge means no price source was available for that listing (nothing is left “Scoring…” forever). The side panel shows a spinner and a short progress line (for example “Scoring 9 of 15…”, then land and slope counts) while any listing’s score or land check is still running, and hides it when everything has finished or failed.
 
 Weights and point values are starting defaults, not a fitted model. Tune them after using it on real listings.
+
+### A score never depends on what else is in view
+
+A listing's score is a function of that listing's own fields (price, Zestimate, size, days on market, price cuts, description), its location (Fayette PVA comps, parcel, flood, soils, slope, EPA, frontage, ACS/FHFA baseline) and nothing else. There is no viewport median, no sibling comps, no ranking against the other cards. Zooming or panning the map cannot change a score (`tests/unit/stability.test.ts` proves it on real Zillow pages with different sibling sets).
+
+- **Provisional vs final.** A badge appears as soon as comps and the Zestimate are in, before the land checks finish. Until then it is dimmed, dashed and italic with a “· checking…” tail, and the side panel shows its spinner. It turns solid once flood, soils, parcel, EPA, frontage and slope have all finished or failed.
+- **Final scores are kept and reused.** When all checks finish cleanly the final score and its land data are stored per listing. Coming back to the listing, in any view, re-uses that score. It is recomputed only if the price, the listing status or the days-on-market bucket changes, if a detail page adds a description, or if the stored result is more than 7 days old. A check that failed (a public service was down) is retried after 10 minutes instead of being kept.
+- **Slope is skipped for listings scoring under 40** (a steep lot can only lower a score that is already low), except for the listing you are viewing, which always gets it.
+
+## Top scored view
+
+The side panel has two tabs: **This page** (the current listing or search) and **Top scored** (everything Bargain Finder has scored, ranked, from all your browsing).
+
+- Every scored listing in Fayette or Madison County is saved: zpid, address, county, type, list and expected price, gap, score, confidence, reason, lat/lon, Zillow link, first seen, last seen, and whether the score is final. About 400 bytes each, capped at 2,500 (the least recently seen are dropped first), stored in `chrome.storage.local`.
+- Filters: county (Fayette / Madison / all), property type, and a price range. Rows show the score badge, address, price, gap, reason and a Zillow link; provisional scores are dimmed with a “provisional” tag. A map shows the top 100 of what is listed.
+- A listing not seen for 7+ days is **stale**: hidden by default, shown with the “Show stale” checkbox.
+- “Clear saved listings…” (two clicks) deletes the saved dataset and the stored final scores.
+- County comes from the parcel record when the land check has run, otherwise from a bounding box. Listings outside both counties, sold and rental results are not saved.
+
+### Scoring the whole map, not just the cards on screen
+
+Zillow's map and list data holds more listings than the ~9–15 cards that are rendered at once. The extension reads, never requests:
+
+1. the embedded page data (`__NEXT_DATA__`, ~41 list results), and
+2. the search responses the page itself receives when you pan, zoom or change filters (`async-create-search-page-state`: `mapResults` and `listResults`). A small listener in the page copies each of those response bodies to the extension. It does not make, repeat, alter or block any request, and it does not paginate or crawl.
+
+Zoom the map out over a county and every listing Zillow sends is scored and saved. They are queued best-first: quick scores need no network; land checks run two at a time with a per-host delay, results cached for 7 days per coordinate, an automatic back-off when several public services fail in a row, and the side-panel progress line (“Scoring 120 of 480…”, then “Checking land…”, “Checking slope…”) shows where it is. Hundreds of listings take minutes, not seconds; browsing can continue meanwhile.
 
 ## Data sources
 

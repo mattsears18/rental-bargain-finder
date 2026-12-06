@@ -240,6 +240,7 @@ async function phase1(listing: Listing): Promise<Analysis> {
 function commitSeen(a: Analysis) {
   if (a.score) setScore(a.listing.key, { badge: a.score.badge, score: a.score.score, final: isDone(a) });
   recordSaved(a, isDone(a));
+  if (isClean(a)) saveFinal(a); // re-persist if the stored copy was cleared or lost
 }
 
 /** Phase 2: land checks (flood, soils, slope, EPA, parcel, ACS/FHFA, frontage), then re-score. */
