@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bargain Finder</title>
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Bargain Finder</h1>
+      <p>Madison and Fayette Counties, KY · personal use</p>
+    </header>
+    <div id="empty" class="empty">Open a Zillow listing or search in Madison or Fayette County.</div>
+    <div id="main" hidden>
+      <div class="score-row">
+        <div id="ring" class="ring">—</div>
+        <div class="score-meta">
+          <strong id="address">—</strong>
+          <span id="confidence"></span>
+        </div>
+      </div>
+      <p class="reason" id="reason"></p>
+      <section>
+        <h2>Price</h2>
+        <dl id="price-dl"></dl>
+      </section>
+      <section>
+        <h2>Land</h2>
+        <dl id="land-dl"></dl>
+        <p class="error" id="land-errors"></p>
+      </section>
+      <section>
+        <h2>Parcel</h2>
+        <dl id="parcel-dl"></dl>
+      </section>
+      <section>
+        <h2>Map of current results</h2>
+        <div class="toolbar">
+          <label><input type="checkbox" id="heat" /> Heatmap</label>
+          <span class="muted" id="map-count"></span>
+        </div>
+        <div id="map"></div>
+      </section>
+    </div>
+    <script src="vendor/leaflet/leaflet.js"></script>
+    <script src="vendor/leaflet/leaflet-heat.js"></script>
+    <script type="module" src="panel.js"></script>
+  </body>
+</html>

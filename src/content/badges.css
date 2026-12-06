@@ -1,0 +1,22 @@
+
+.bf-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font: 600 12px/1.3 system-ui, -apple-system, Segoe UI, sans-serif;
+  letter-spacing: 0.01em;
+  color: #0b1f14;
+  background: #cfead8;
+  border: 1px solid #8fbf9e;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bf-badge[data-tone="high"] { background: #cfead8; border-color: #5ea674; color: #143d24; }
+.bf-badge[data-tone="mid"] { background: #f6e7c1; border-color: #d2b36a; color: #5c4308; }
+.bf-badge[data-tone="low"] { background: #f6d4d0; border-color: #d18b84; color: #6b1d16; }
+.bf-badge[data-tone="wait"] { background: #e8eaed; border-color: #c5c9ce; color: #3c4043; }

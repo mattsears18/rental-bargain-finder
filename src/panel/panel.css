@@ -1,0 +1,64 @@
+
+:root {
+  color-scheme: light dark;
+  --bg: #f6f4f0;
+  --card: #fff;
+  --ink: #1c1b19;
+  --muted: #5c5a55;
+  --line: #d9d4cb;
+  --good: #1b7a45;
+  --mid: #8a6a12;
+  --bad: #a33b32;
+  --accent: #1b7a45;
+  font: 14px/1.45 "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161513;
+    --card: #201f1c;
+    --ink: #f3efe7;
+    --muted: #b1ada4;
+    --line: #3a3834;
+    --good: #7dcea0;
+    --mid: #e0c36a;
+    --bad: #e08b84;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { min-height: 100vh; }
+header {
+  padding: 16px 18px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  position: sticky; top: 0; z-index: 2;
+}
+header h1 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -0.02em; }
+header p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.score-row { display: flex; gap: 14px; align-items: center; padding: 16px 18px 8px; }
+.ring {
+  width: 72px; height: 72px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: 26px; font-weight: 700;
+  border: 5px solid var(--line);
+  flex: 0 0 72px;
+  background: var(--card);
+}
+.ring.high { border-color: var(--good); color: var(--good); }
+.ring.mid { border-color: var(--mid); color: var(--mid); }
+.ring.low { border-color: var(--bad); color: var(--bad); }
+.score-meta { min-width: 0; }
+.score-meta strong { display: block; font-size: 15px; }
+.score-meta span { color: var(--muted); font-size: 12px; }
+section { margin: 10px 12px 14px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+section h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 650; }
+dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+dt { color: var(--muted); }
+dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.reason { padding: 0 18px 4px; font-size: 14px; }
+#map { height: 260px; border-radius: 8px; margin-top: 8px; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; }
+.muted { color: var(--muted); }
+.error { color: var(--bad); font-size: 13px; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 11px; }
+.empty { padding: 24px 18px; color: var(--muted); }
