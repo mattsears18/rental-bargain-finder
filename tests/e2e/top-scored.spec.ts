@@ -145,11 +145,11 @@ test("Top scored view: ranked, filterable by county / type / price, stale hidden
   await panel.selectOption("#f-county", "all");
 
   // type filter
-  await panel.selectOption("#f-type", "house");
+  await panel.check("#f-type-house");
   const houses = await rowsOf(panel);
   expect(houses.length).toBeGreaterThan(0);
   expect(houses.every((r) => /· House ·/.test(r.meta))).toBe(true);
-  await panel.selectOption("#f-type", "all");
+  await panel.uncheck("#f-type-house");
 
   // price range
   await panel.fill("#f-min", "250000");

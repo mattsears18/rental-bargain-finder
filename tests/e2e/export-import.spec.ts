@@ -53,11 +53,17 @@ test("Export CSV and JSON download every saved listing with its checks and price
   test.setTimeout(480_000);
   const lex = await open("https://www.zillow.com/lexington-ky/", "lexington-search.html");
   const rich = await open("https://www.zillow.com/richmond-ky/", "richmond-search.html");
-  // wait until the land checks have produced at least a few complete records
-  await expect.poll(async () => { const b = await badgeStats(lex); return b.badges === b.cards && b.provisional === 0 && b.pending === 0; }, { timeout: 420_000 }).toBe(true);
+  await expect.poll(async () => (await badgeStats(lex)).scored, { timeout: 60_000 }).toBeGreaterThanOrEqual(9);
 
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extensionId}/panel.html`);
+  // wait until the land checks have produced a good number of records with flood, soil and parcel data
+  await expect
+    .poll(
+      () => panel.evaluate(async () => Object.values((await chrome.storage.local.get("saved")).saved ?? {}).filter((r: any) => r.parcelId && r.floodZone !== undefined && r.soil).length),
+      { timeout: 420_000 },
+    )
+    .toBeGreaterThanOrEqual(10);
   await panel.click("#tab-top");
   await expect.poll(async () => (await panel.locator("#top-rows .trow").count()), { timeout: 30_000 }).toBeGreaterThanOrEqual(40);
   const total = await savedCount(panel);
@@ -82,7 +88,7 @@ test("Export CSV and JSON download every saved listing with its checks and price
   expect(json.listings).toHaveLength(json.count);
   expect(csv.length - 1).toBe(json.count);
   const head = csv[0];
-  for (const c of ["zpid","address","county","type","list_price","expected_price","gap_pct","score","confidence","reason","flood_zone","slope_pct","soil","epa_sites_nearby","road_frontage","parcel_id","lat","lon","zillow_url","first_seen","last_seen","price_history"]) expect(head).toContain(c);
+  for (const c of ["zpid","address","county","type","list_price","expected_price","gap_pct","score","confidence","reason","flood_zone","slope_pct","soil","epa_sites_nearby","road_frontage","parcel_id","city","zip","beds","baths","home_type","lat","lon","zillow_url","first_seen","last_seen","price_history"]) expect(head).toContain(c);
   expect(csv.every((r) => r.length === head.length), "every CSV row has the same number of cells").toBe(true);
   const col = (name: string) => head.indexOf(name);
   const counties = new Set(csv.slice(1).map((r) => r[col("county")]));
@@ -91,6 +97,7 @@ test("Export CSV and JSON download every saved listing with its checks and price
   console.log("export:", json.count, "listings;", withLand.length, "with parcel+flood;", json.listings.filter((l: any) => l.slopePct != null).length, "with slope;", json.listings.filter((l: any) => l.soil).length, "with soils");
   expect(withLand.length).toBeGreaterThanOrEqual(5);
   expect(json.listings.filter((l: any) => l.soil).length).toBeGreaterThanOrEqual(5);
+  expect(json.listings.filter((l: any) => l.beds != null && l.baths != null && l.city && l.zip && l.homeType).length).toBeGreaterThanOrEqual(30);
   const best = csv[1];
   expect(Number(best[col("score")])).toBeGreaterThan(0);
   expect(best[col("zillow_url")]).toMatch(/^https:\/\/www\.zillow\.com\//);
