@@ -9,6 +9,8 @@ export interface CensusResult {
   blockGroup: string;
   zip?: string;
   acsMedian?: number;
+  /** B25064 median gross rent (monthly), when the ACS call returns it. */
+  acsRent?: number;
   acsYear?: number;
   fhfaFactor?: number;
   fhfaSeries?: string;
@@ -36,7 +38,7 @@ async function acsFromCensusApi(state: string, county: string, tract: string, bg
   if (Date.now() < censusKeyBlockedUntil) return undefined;
   for (const year of [2024, 2023]) {
     const url =
-      `https://api.census.gov/data/${year}/acs/acs5?get=B25077_001E&for=block%20group:${bg}` +
+      `https://api.census.gov/data/${year}/acs/acs5?get=B25077_001E,B25064_001E&for=block%20group:${bg}` +
       `&in=state:${state}%20county:${county}%20tract:${tract}`;
     const res = await fetchThrottled(url, { redirect: "manual" });
     if (res.type === "opaqueredirect" || res.status === 0 || res.status === 302 || !(res.headers.get("content-type") ?? "").includes("json")) {
@@ -46,7 +48,9 @@ async function acsFromCensusApi(state: string, county: string, tract: string, bg
     if (!res.ok) continue;
     const table = (await res.json()) as (string | number)[][];
     const val = Number(table?.[1]?.[0]);
-    if (Number.isFinite(val) && val > 0) return { value: val, year };
+    const rent = Number(table?.[1]?.[1]);
+    if (Number.isFinite(val) && val > 0)
+      return { value: val, year, rent: Number.isFinite(rent) && rent > 0 ? rent : undefined };
   }
   return undefined;
 }
@@ -65,8 +69,8 @@ async function acsFromEsri(state: string, county: string, tract: string) {
   return undefined;
 }
 
-async function getAcsMedian(state: string, county: string, tract: string, bg: string): Promise<{ value: number; year: number } | undefined> {
-  const key = `acs2:${state}${county}${tract}${bg}`;
+async function getAcsMedian(state: string, county: string, tract: string, bg: string): Promise<{ value: number; year: number; rent?: number } | undefined> {
+  const key = `acs3:${state}${county}${tract}${bg}`;
   const cached = await cacheGet<{ value: number; year: number }>(key);
   if (cached) return cached;
   let out: { value: number; year: number } | undefined;
@@ -116,6 +120,7 @@ export async function getCensus(lat: number, lon: number): Promise<CensusResult 
   const zip = zcta?.ZCTA5;
   const acs = await getAcsMedian(state, county, tractId, bg);
   const acsMedian = acs?.value;
+  const acsRent = acs?.rent;
   const acsYear = acs?.year;
   let fhfa: { factor: number; series: string } | undefined;
   if (acsYear) {
@@ -133,6 +138,7 @@ export async function getCensus(lat: number, lon: number): Promise<CensusResult 
     blockGroup: bg,
     zip,
     acsMedian,
+    acsRent,
     acsYear,
     fhfaFactor: fhfa?.factor,
     fhfaSeries: fhfa?.series,

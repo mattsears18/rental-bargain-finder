@@ -41,6 +41,15 @@ export interface Listing {
   daysOnMarket?: number;
   beds?: number;
   baths?: number;
+  /** Zillow's rent Zestimate (monthly), when the page includes one. */
+  rentZestimate?: number;
+  /** Explicit monthly rents per unit, when listed. */
+  unitRents?: number[];
+  units?: number;
+  taxAnnual?: number;
+  taxAssessedValue?: number;
+  /** e.g. 0.84 meaning 0.84%. */
+  propertyTaxRate?: number;
   originalList?: number;
   priceCuts?: { amount: number; date?: string }[];
   description?: string;
@@ -90,6 +99,7 @@ export interface LandCheck {
   unavailable?: string[];
   parcel?: ParcelInfo;
   acsMedian?: number;
+  acsRent?: number;
   acsYear?: number;
   census?: { state: string; county: string; tract: string; blockGroup: string; zip?: string };
   fhfaFactor?: number;

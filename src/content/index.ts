@@ -1,8 +1,9 @@
 import { cardElements, ingestSearchResponse, readPage, type PageSnapshot } from "./adapter";
 import { displayBadge, isProvisional, QUICK_TOOLTIP } from "../lib/score-label";
 import { shouldRepublish } from "../lib/work-queue";
+import { paintDetailCard, isDetailPage } from "./card";
 
-type ScoreMap = Record<string, { badge: string; score: number; final?: boolean }>;
+type ScoreMap = Record<string, { badge: string; score: number; final?: boolean; investScore?: number; rent?: number; ratioPct?: string; onePct?: string; cashFlow?: number; rentSourceLabel?: string; expected?: number; gap?: number; factors?: string[] }>;
 
 let scores: ScoreMap = {};
 
@@ -49,6 +50,12 @@ function paint() {
       badge.dataset.tone = "wait";
       badge.dataset.state = "pending";
     }
+  }
+  if (isDetailPage()) {
+    const current = readPage().current?.key;
+    paintDetailCard(current ? scores[current] : undefined);
+  } else {
+    paintDetailCard(undefined);
   }
 }
 

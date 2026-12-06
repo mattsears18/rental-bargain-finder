@@ -22,6 +22,16 @@ Then open a Zillow search or listing in Lexington (Fayette) or Richmond (Madison
 
 A packaged zip of the unpacked extension lives at `bargain-finder.zip` in this folder after `npm run build` (the build script can create it; or zip the `packaged/` directory yourself).
 
+## Investment score (rentals)
+
+Bargain Finder also rates each listing as a rental, independently of the Bargain (buy-under-value) score.
+
+- **Rent** is Zillow's rent Zestimate when the search or detail page includes one. If it is missing, the extension uses ACS median gross rent for the census tract (HUD Fair Market Rent needs an API token, so it is not used). For a multi-family, per-unit rents are summed when the page lists them; a rent Zestimate that is clearly one unit on a multi-unit building is multiplied by the unit count.
+- Each row shows **est. monthly rent and source**, the **rent-to-price ratio** as a visible percentage (e.g. `1.12%`), a **1% rule** tag (pass if monthly rent / price is at least 1.00%, near if 0.80–0.99%, otherwise fail), **gross yield** (annual rent / price), and an estimated **monthly cash flow**.
+- Cash flow is rent minus property tax (the listing's tax or ~0.9% of price in KY), insurance (~0.5%/yr of price), 8% vacancy, 8% management, 5% maintenance, and P&I at 25% down, 30 years, 7%. Those assumptions are under **Investment assumptions** in the side panel and can be changed; scores are then recomputed without redoing land checks.
+- **Sort** in Top scored and in This page's search list is one click: Bargain score, Investment score, **Rent-to-price**, or Cash flow. Listings with no rent estimate sort last on the investment sorts. **Meets 1% rule** keeps only pass rows.
+- On a Zillow **listing detail** page, a compact Bargain Finder card is injected under the price line (shadow DOM, so Zillow's CSS will not restyle it). It shows the Bargain badge (Quick vs final), Investment score, rent, ratio and 1% tag, cash flow, expected price vs list, and the top three score factors, plus a Details link that opens the side panel. If the price block is not on the page, the card floats in the corner instead of breaking the page.
+
 ## How the score works
 
 The score is 0–100. Higher means a better bargain after land problems and seller signals.

@@ -167,3 +167,17 @@ describe("ranking and filters", () => {
     expect(rankSaved(rows, { ...DEFAULT_FILTERS, county: "fayette" }, NOW).hiddenStale).toBe(1);
   });
 });
+
+describe("investment sort and 1% filter", () => {
+  it("sorts by rent-to-price with missing rent last, and can keep only 1% rule passes", () => {
+    const now = Date.UTC(2026, 11, 6);
+    const rows = [
+      rec({ key: "none", score: 99, rentRatio: undefined, investScore: undefined }),
+      rec({ key: "best", score: 40, rentRatio: 0.0112, ratioPct: "1.12%", onePct: "pass", investScore: 88, cashFlow: 200 }),
+      rec({ key: "mid", score: 80, rentRatio: 0.009, ratioPct: "0.90%", onePct: "near", investScore: 60, cashFlow: 20 }),
+    ];
+    const map = Object.fromEntries(rows.map((r) => [r.key, r]));
+    expect(rankSaved(map, { ...DEFAULT_FILTERS, sort: "rentRatio" }, now).rows.map((r) => r.key)).toEqual(["best", "mid", "none"]);
+    expect(rankSaved(map, { ...DEFAULT_FILTERS, onePctOnly: true }, now).rows.map((r) => r.key)).toEqual(["best"]);
+  });
+});

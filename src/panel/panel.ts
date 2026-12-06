@@ -21,8 +21,10 @@ import {
   type Filters,
   type SavedListing,
   type SavedMap,
+  type SortKey,
   type TypeKey,
 } from "../lib/store";
+import { DEFAULT_ASSUMPTIONS, ONE_PCT_LABEL, formatRatio, investSortValue, normalizeAssumptions, type InvestAssumptions } from "../lib/invest";
 
 // Leaflet and leaflet.heat are loaded as globals from vendor scripts.
 import type * as Leaflet from "leaflet";
@@ -240,13 +242,23 @@ function renderTop(listings: Listing[], scoreMap: ScoreMap, stats?: { total: num
   status.textContent = listings.length ? formatViewStatus(viewStats(listings.map((l) => scoreMap[l.key] ?? {}))) : "";
   const ranked = listings
     .filter((l) => (scoreMap[l.key]?.score ?? -1) >= 0)
-    .sort((a, b) => compareScores(scoreMap[a.key], scoreMap[b.key]))
+    .sort((a, b) => {
+      if (pageSort === "bargain") return compareScores(scoreMap[a.key], scoreMap[b.key]);
+      const av = investSortValue(pageSort, scoreMap[a.key]);
+      const bv = investSortValue(pageSort, scoreMap[b.key]);
+      if (av == null && bv == null) return compareScores(scoreMap[a.key], scoreMap[b.key]);
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      return bv - av || compareScores(scoreMap[a.key], scoreMap[b.key]);
+    })
     .slice(0, 8);
+  syncSortButtons(".page-sort", pageSort);
   document.getElementById("top-list")!.innerHTML = ranked
     .map((l) => {
       const hit = scoreMap[l.key];
       const quick = isProvisional(hit);
-      return `<li><span class="pill ${quick ? "prov" : tone(hit.score)}" title="${quick ? escapeHtml(QUICK_TOOLTIP) : ""}">${shortScoreLabel(hit.score, !quick)}</span>${quick ? ` <span class="tag quick" title="${escapeHtml(QUICK_TOOLTIP)}">Quick</span>` : ""} <a href="${l.url ?? "#"}" target="_blank" rel="noreferrer">${escapeHtml(l.address ?? "Listing")}</a> <span class="muted">${money(l.listPrice)}</span></li>`;
+      const ratio = hit.ratioPct && hit.ratioPct !== "—" ? hit.ratioPct : "";
+      return `<li><span class="pill ${quick ? "prov" : tone(hit.score)}" title="${quick ? escapeHtml(QUICK_TOOLTIP) : ""}">${shortScoreLabel(hit.score, !quick)}</span>${quick ? ` <span class="tag quick" title="${escapeHtml(QUICK_TOOLTIP)}">Quick</span>` : ""} <a href="${l.url ?? "#"}" target="_blank" rel="noreferrer">${escapeHtml(l.address ?? "Listing")}</a> <span class="muted">${money(l.listPrice)}</span>${ratio ? ` <span class="tratio">${ratio}</span>` : ` <span class="muted">no rent est.</span>`}${hit.onePct ? ` <span class="tag ${hit.onePct}">${ONE_PCT_LABEL[hit.onePct as keyof typeof ONE_PCT_LABEL] ?? hit.onePct}</span>` : ""}</li>`;
     })
     .join("");
 }
@@ -255,7 +267,7 @@ function escapeHtml(t: string) {
   return t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
 
-type ScoreMap = Record<string, { badge: string; score: number; final?: boolean }>;
+type ScoreMap = Record<string, { badge: string; score: number; final?: boolean; investScore?: number; rent?: number; rentRatio?: number; ratioPct?: string; onePct?: string; cashFlow?: number }>;
 
 // ---------- Top scored view ----------
 
@@ -269,6 +281,7 @@ let filters: Filters = (() => {
 })();
 let topLimit = 100;
 let savedCache: SavedMap = {};
+let pageSort: SortKey = "bargain";
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -276,6 +289,24 @@ function setView(next: "page" | "top") {
   view = next;
   localStorage.setItem("bf-view", next);
   void refresh();
+}
+
+
+function cashText(n?: number) {
+  if (n == null || !Number.isFinite(n)) return "";
+  const sign = n > 0 ? "+" : n < 0 ? "−" : "";
+  return `${sign}$${Math.abs(Math.round(n)).toLocaleString("en-US")}/mo`;
+}
+
+function ratioCell(ratioPct?: string, rentRatio?: number) {
+  const s = ratioPct ?? formatRatio(rentRatio);
+  return s && s !== "—" ? s : "";
+}
+
+function syncSortButtons(scope: string, sort: SortKey) {
+  for (const btn of document.querySelectorAll<HTMLButtonElement>(scope)) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.sort === sort));
+  }
 }
 
 function moneyShort(n: number) {
@@ -308,12 +339,15 @@ function rowHtml(r: SavedListing, now: number) {
     stale ? `<span class="tag">stale · ${ageLabel(r, now)}</span>` : "",
     r.status ? `<span class="tag">${escapeHtml(r.status.replace(/_/g, " ").toLowerCase())}</span>` : "",
     r.confidence === "low" ? `<span class="tag">low confidence</span>` : "",
+    r.onePct ? `<span class="tag ${r.onePct}">${ONE_PCT_LABEL[r.onePct]}</span>` : "",
   ].join("");
+  const ratio = ratioCell(r.ratioPct, r.rentRatio);
+  const inv = r.investScore != null ? `<span class="invest-pill">Inv ${r.investScore}</span>` : "";
   return `<li class="trow${r.final ? "" : " prov"}${stale ? " stale" : ""}" data-key="${escapeHtml(r.key)}">
     <span class="pill ${r.final ? tone(r.score) : "prov"}" title="${r.final ? "" : escapeHtml(QUICK_TOOLTIP)}">${shortScoreLabel(r.score, r.final)}</span>
     <div>
       <a href="${escapeHtml(r.url)}" target="_blank" rel="noreferrer">${escapeHtml(r.address ?? "Listing")}</a>
-      <div class="tmeta">${r.county === "fayette" ? "Fayette" : "Madison"} · ${TYPE_LABELS[r.type]} · ${moneyShort(r.price)} · ${gapText(r.gap)}</div>
+      <div class="tmeta">${r.county === "fayette" ? "Fayette" : "Madison"} · ${TYPE_LABELS[r.type]} · ${moneyShort(r.price)}${ratio ? ` · <span class="tratio">${ratio}</span>` : ` · <span class="muted">no rent est.</span>`}${r.cashFlow != null ? ` · ${cashText(r.cashFlow)}` : ""} · ${gapText(r.gap)}${inv ? ` · ${inv}` : ""}</div>
       <div class="tdetail">${escapeHtml(detailLine(r, now))}</div>
       <div class="treason">${escapeHtml(r.reason)}</div>
       ${tags ? `<div class="tags">${tags}</div>` : ""}
@@ -375,12 +409,16 @@ function syncFilterControls() {
   if (filters.maxDom != null && ![...dom.options].some((o) => o.value === String(filters.maxDom))) dom.add(new Option(`${filters.maxDom} days`, String(filters.maxDom)));
   val("f-dom", opt(filters.maxDom));
   el<HTMLInputElement>("f-stale").checked = filters.showStale;
+  const one = document.getElementById("f-onepct") as HTMLInputElement | null;
+  if (one) one.checked = !!filters.onePctOnly;
+  syncSortButtons("#top-view .sort-btn", filters.sort ?? "bargain");
   for (const box of document.querySelectorAll<HTMLInputElement>("#f-types input")) box.checked = filters.types.includes(box.value as TypeKey);
 }
 
 function filtersChanged() {
   topLimit = 100;
   localStorage.setItem("bf-filters", JSON.stringify(filters));
+  syncSortButtons("#top-view .sort-btn", filters.sort ?? "bargain");
   renderTopView();
 }
 
@@ -410,6 +448,24 @@ function initTopView() {
   on("f-lot-max", "input", (t) => (filters.maxLot = num(t.value)));
   on("f-dom", "change", (t) => (filters.maxDom = num(t.value)));
   on("f-stale", "change", (t) => (filters.showStale = t.checked));
+  const onePct = document.getElementById("f-onepct") as HTMLInputElement | null;
+  onePct?.addEventListener("change", () => {
+    filters.onePctOnly = onePct.checked;
+    filtersChanged();
+  });
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("#top-view .sort-btn")) {
+    btn.addEventListener("click", () => {
+      filters.sort = (btn.dataset.sort as SortKey) ?? "bargain";
+      filtersChanged();
+    });
+  }
+  for (const btn of document.querySelectorAll<HTMLButtonElement>(".page-sort")) {
+    btn.addEventListener("click", () => {
+      pageSort = (btn.dataset.sort as SortKey) ?? "bargain";
+      void refresh();
+    });
+  }
+  void initInvestSettings();
   typeBox.addEventListener("change", () => {
     filters.types = [...typeBox.querySelectorAll<HTMLInputElement>("input:checked")].map((b) => b.value as TypeKey);
     filtersChanged();
@@ -461,6 +517,48 @@ function download(name: string, mime: string, body: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+
+function pctInput(id: string, fraction: number) {
+  el<HTMLInputElement>(id).value = String(Math.round(fraction * 1000) / 10);
+}
+function readPct(id: string, fallback: number) {
+  const n = Number(el<HTMLInputElement>(id).value);
+  return Number.isFinite(n) ? n / 100 : fallback;
+}
+
+async function initInvestSettings() {
+  const box = document.getElementById("invest-settings");
+  if (!box) return;
+  const load = async () => {
+    const res = await chrome.runtime.sendMessage({ type: "GET_INVEST_SETTINGS" }).catch(() => undefined);
+    const a = normalizeAssumptions(res?.assumptions ?? DEFAULT_ASSUMPTIONS);
+    pctInput("s-down", a.downPaymentPct);
+    pctInput("s-rate", a.interestRate);
+    el<HTMLInputElement>("s-years").value = String(a.loanYears);
+    pctInput("s-vacancy", a.vacancyPct);
+    pctInput("s-mgmt", a.managementPct);
+    pctInput("s-maint", a.maintenancePct);
+    pctInput("s-ins", a.insurancePct);
+    pctInput("s-tax", a.taxRatePct);
+  };
+  await load();
+  el("s-save").addEventListener("click", async () => {
+    const assumptions: InvestAssumptions = normalizeAssumptions({
+      downPaymentPct: readPct("s-down", DEFAULT_ASSUMPTIONS.downPaymentPct),
+      interestRate: readPct("s-rate", DEFAULT_ASSUMPTIONS.interestRate),
+      loanYears: Number(el<HTMLInputElement>("s-years").value) || 30,
+      vacancyPct: readPct("s-vacancy", DEFAULT_ASSUMPTIONS.vacancyPct),
+      managementPct: readPct("s-mgmt", DEFAULT_ASSUMPTIONS.managementPct),
+      maintenancePct: readPct("s-maint", DEFAULT_ASSUMPTIONS.maintenancePct),
+      insurancePct: readPct("s-ins", DEFAULT_ASSUMPTIONS.insurancePct),
+      taxRatePct: readPct("s-tax", DEFAULT_ASSUMPTIONS.taxRatePct),
+    });
+    const res = await chrome.runtime.sendMessage({ type: "SET_INVEST_SETTINGS", assumptions }).catch(() => undefined);
+    el("s-note").textContent = res?.ok ? "Saved. Investment scores and cash flow were recomputed." : "Could not save. Try reloading the extension.";
+    if (res?.ok) void refresh();
+  });
 }
 
 /** Export everything saved as CSV or JSON (a plain Blob download, no permissions), and merge a JSON file back in. */

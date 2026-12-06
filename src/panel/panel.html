@@ -25,6 +25,13 @@
       <section>
         <h2>Top scored properties</h2>
         <p class="muted small">Every listing Bargain Finder has scored in Fayette and Madison Counties, best first. It grows as you browse Zillow.</p>
+        <div class="sort-row" role="group" aria-label="Sort Top scored">
+          <span class="muted small">Sort</span>
+          <button type="button" class="sort-btn" data-sort="bargain" id="sort-bargain">Bargain score</button>
+          <button type="button" class="sort-btn" data-sort="invest">Investment score</button>
+          <button type="button" class="sort-btn" data-sort="rentRatio" id="sort-ratio" title="Monthly rent divided by list price. The 1% rule is 1.00% or more.">Rent-to-price</button>
+          <button type="button" class="sort-btn" data-sort="cashFlow">Cash flow</button>
+        </div>
         <div class="filters">
           <button id="match-zillow" type="button" class="primary-sm" title="Copy the filters of the Zillow search in your open tab">Match Zillow filters</button>
           <span class="muted small" id="match-note" role="status"></span>
@@ -61,11 +68,28 @@
         </div>
         <div class="filters">
           <label class="check"><input id="f-stale" type="checkbox" /> Show stale (not seen in 7+ days)</label>
+          <label class="check"><input id="f-onepct" type="checkbox" /> Meets 1% rule</label>
           <button id="f-reset" type="button" class="link">Reset filters</button>
         </div>
         <p class="muted small" id="top-summary"></p>
         <ol id="top-rows" class="top-rows"></ol>
         <button id="top-more" type="button" hidden>Show 100 more</button>
+        <details class="settings" id="invest-settings">
+          <summary>Investment assumptions</summary>
+          <p class="muted small">Used for cash flow and the Investment score. Defaults are a starting point, not advice. HUD Fair Market Rent is not used (it needs an API token); rent is the Zillow rent Zestimate, or ACS median gross rent when that is missing.</p>
+          <div class="settings-grid">
+            <label>Down payment % <input id="s-down" type="number" min="0" max="100" step="5" /></label>
+            <label>Interest rate % <input id="s-rate" type="number" min="0" max="20" step="0.125" /></label>
+            <label>Loan years <input id="s-years" type="number" min="1" max="40" step="1" /></label>
+            <label>Vacancy % <input id="s-vacancy" type="number" min="0" max="50" step="1" /></label>
+            <label>Management % <input id="s-mgmt" type="number" min="0" max="40" step="1" /></label>
+            <label>Maintenance % <input id="s-maint" type="number" min="0" max="40" step="1" /></label>
+            <label>Insurance % of price / yr <input id="s-ins" type="number" min="0" max="5" step="0.1" /></label>
+            <label>Tax fallback % of price / yr <input id="s-tax" type="number" min="0" max="5" step="0.1" /></label>
+          </div>
+          <button type="button" id="s-save" class="primary-sm">Save and recompute</button>
+          <span class="muted small" id="s-note" role="status"></span>
+        </details>
         <div class="data-tools">
           <span class="muted small">All saved listings (ignores filters):</span>
           <button id="export-csv" type="button" class="link">Export CSV</button>
@@ -85,6 +109,13 @@
       <section>
         <h2>Search results</h2>
         <p class="muted" id="results-status"></p>
+        <div class="sort-row" role="group" aria-label="Sort this search">
+          <span class="muted small">Sort</span>
+          <button type="button" class="sort-btn page-sort" data-sort="bargain">Bargain score</button>
+          <button type="button" class="sort-btn page-sort" data-sort="invest">Investment score</button>
+          <button type="button" class="sort-btn page-sort" data-sort="rentRatio" title="Monthly rent divided by list price.">Rent-to-price</button>
+          <button type="button" class="sort-btn page-sort" data-sort="cashFlow">Cash flow</button>
+        </div>
         <ol id="top-list" class="top-list"></ol>
       </section>
     </div>

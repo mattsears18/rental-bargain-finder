@@ -53,6 +53,7 @@ export async function getLandCheck(lat: number, lon: number, opts: { withSlope?:
     unavailable,
     parcel,
     acsMedian: census?.acsMedian,
+    acsRent: census?.acsRent,
     acsYear: census?.acsYear,
     census: census
       ? {

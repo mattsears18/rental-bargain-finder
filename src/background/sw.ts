@@ -8,6 +8,7 @@ import { FINAL_MAX_AGE_MS, canReuse, inputSig, richness, stripGeometry, type Fin
 import { mergeInto, sanitize } from "../lib/export";
 import { MAX_SAVED, SAVED_KEY, FINALS_KEY, listingFromSaved, prune, toRecord, upsert, type SavedListing, type SavedMap, type Stage } from "../lib/store";
 import { planWork, recoverLandState, viewStats } from "../lib/work-queue";
+import { normalizeAssumptions, scoreInvest, DEFAULT_ASSUMPTIONS, type InvestAssumptions, type InvestResult } from "../lib/invest";
 import type { BargainScore, LandCheck, Listing } from "../lib/types";
 import type { PageSnapshot } from "../content/adapter";
 
@@ -25,9 +26,10 @@ export interface Analysis {
   compsCount: number;
   compsPrimary?: string;
   updatedAt: number;
+  invest?: InvestResult;
 }
 
-type ScoreEntry = { badge: string; score: number; /** false while land/slope checks are still running */ final: boolean };
+type ScoreEntry = { badge: string; score: number; /** false while land/slope checks are still running */ final: boolean; investScore?: number; rent?: number; rentRatio?: number; ratioPct?: string; onePct?: string; cashFlow?: number; rentSourceLabel?: string; expected?: number; gap?: number; factors?: string[]; investReason?: string };
 type ScoreMap = Record<string, ScoreEntry>;
 
 const LAND_CONCURRENCY = 2; // each land check already makes ~8 requests, throttled per host
@@ -52,12 +54,13 @@ let saved: SavedMap = {};
 let finals: Record<string, FinalRecord> = {};
 /** Listings we still owe a land/slope check, including ones no longer on the current Zillow page. */
 let workListings: Record<string, Listing> = {};
+let assumptions: InvestAssumptions = { ...DEFAULT_ASSUMPTIONS };
 let snapshotGate: Promise<void> = Promise.resolve();
 let resuming = false;
 
 const ready = (async () => {
   try {
-    const st = await chrome.storage.local.get(["scores", "snapshot", SAVED_KEY, FINALS_KEY, WORK_KEY]);
+    const st = await chrome.storage.local.get(["scores", "snapshot", SAVED_KEY, FINALS_KEY, WORK_KEY, "investSettings"]);
     if (st.scores) for (const [k, v] of Object.entries(st.scores as ScoreMap)) scores.set(k, v);
     if (st[SAVED_KEY] && typeof st[SAVED_KEY] === "object") saved = st[SAVED_KEY] as SavedMap;
     if (st[FINALS_KEY] && typeof st[FINALS_KEY] === "object") finals = st[FINALS_KEY] as Record<string, FinalRecord>;
@@ -65,6 +68,7 @@ const ready = (async () => {
     if (work?.listings) workListings = work.listings;
     if (Array.isArray(work?.landQueue)) landQueue = work.landQueue;
     if (Array.isArray(work?.slopeQueue)) slopeQueue = work.slopeQueue;
+    if (st.investSettings) assumptions = normalizeAssumptions(st.investSettings);
     void cachePruneExpired();
     if (st.snapshot && !snapshot) snapshot = st.snapshot as PageSnapshot;
   } catch {
@@ -107,6 +111,54 @@ async function compsFor(listing: Listing) {
   return comps;
 }
 
+
+function investFor(a: Analysis): InvestResult | undefined {
+  const l = a.listing;
+  if (!l.listPrice) return undefined;
+  return scoreInvest({
+    listPrice: l.listPrice,
+    rentZestimate: l.rentZestimate,
+    unitRents: l.unitRents,
+    units: l.units,
+    acsRent: a.land?.acsRent,
+    taxAnnual: l.taxAnnual,
+    taxAssessedValue: l.taxAssessedValue,
+    propertyTaxRate: l.propertyTaxRate,
+    assumptions,
+  });
+}
+
+function factorLines(a: Analysis): string[] {
+  const s = a.score;
+  if (!s) return [];
+  const parts = [...(s.parts.penalties ?? []), ...(s.parts.bonuses ?? [])]
+    .filter((p) => p.points)
+    .sort((x, y) => Math.abs(y.points) - Math.abs(x.points))
+    .slice(0, 3)
+    .map((p) => `${p.label} ${p.points > 0 ? "+" : ""}${p.points}`);
+  return parts;
+}
+
+function scoreEntry(a: Analysis, done: boolean): ScoreEntry {
+  const inv = a.invest;
+  return {
+    badge: a.score!.badge,
+    score: a.score!.score,
+    final: done,
+    investScore: inv?.investScore,
+    rent: inv?.rent,
+    rentRatio: inv?.ratio,
+    ratioPct: inv?.ratioPct,
+    onePct: inv?.onePct,
+    cashFlow: inv != null ? Math.round(inv.cashFlow) : undefined,
+    rentSourceLabel: inv?.rentSourceLabel,
+    expected: a.score?.expected,
+    gap: a.score?.gap,
+    factors: factorLines(a),
+    investReason: inv?.reason,
+  };
+}
+
 /** All checks finished (or failed): the badge is final. Land and slope still running means it is provisional. */
 function isDone(a: Analysis): boolean {
   return a.landState === "done" && a.slopeState !== "pending";
@@ -127,7 +179,8 @@ function apply(a: Analysis, scored: ReturnType<typeof scoreNow>) {
 /** Publish this analysis: the badge, the saved record, and (when finished cleanly) the final score kept for reuse. */
 function commit(a: Analysis) {
   const done = isDone(a);
-  if (a.score) setScore(a.listing.key, { badge: a.score.badge, score: a.score.score, final: done });
+  a.invest = investFor(a);
+  if (a.score) setScore(a.listing.key, scoreEntry(a, done));
   else if (a.landState === "done" || a.listing.lat == null)
     // Nothing left to wait for: say so instead of leaving "Scoring…" on the card forever.
     setScore(a.listing.key, { badge: "No score · not enough data", score: -1, final: true });
@@ -153,7 +206,7 @@ function stageOf(a: Analysis): Stage {
 function recordSaved(a: Analysis, final: boolean) {
   if (!a.score) return;
   const rec = toRecord(
-    { listing: a.listing, parcelCounty: a.land?.parcel?.county, land: a.land, score: a.score, stage: stageOf(a), final },
+    { listing: a.listing, parcelCounty: a.land?.parcel?.county, land: a.land, assumptions, score: a.score, stage: stageOf(a), final },
     Date.now(),
   );
   if (!rec) return;
@@ -261,7 +314,8 @@ async function phase1(listing: Listing): Promise<Analysis> {
 
 /** Re-announce a kept score (badge + lastSeen) without recomputing it. */
 function commitSeen(a: Analysis) {
-  if (a.score) setScore(a.listing.key, { badge: a.score.badge, score: a.score.score, final: isDone(a) });
+  a.invest = investFor(a);
+  if (a.score) setScore(a.listing.key, scoreEntry(a, isDone(a)));
   recordSaved(a, isDone(a));
   if (isClean(a)) saveFinal(a); // re-persist if the stored copy was cleared or lost
 }
@@ -614,6 +668,38 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       const result = mergeInto(saved, incoming, MAX_SAVED);
       await flushSaved();
       sendResponse({ ok: true, ...result, total: Object.keys(saved).length });
+    })();
+    return true;
+  }
+  if (msg?.type === "OPEN_PANEL") {
+    const tabId = sender.tab?.id;
+    if (tabId != null) {
+      void chrome.sidePanel.open({ tabId }).catch(() => undefined);
+    }
+    sendResponse({ ok: true });
+    return true;
+  }
+  if (msg?.type === "GET_INVEST_SETTINGS") {
+    sendResponse({ assumptions });
+    return true;
+  }
+  if (msg?.type === "SET_INVEST_SETTINGS") {
+    void (async () => {
+      await ready;
+      assumptions = normalizeAssumptions(msg.assumptions);
+      await chrome.storage.local.set({ investSettings: assumptions });
+      // Recompute investment fields for everything we have without redoing land checks.
+      for (const a of analyses.values()) {
+        a.invest = investFor(a);
+        if (a.score) {
+          const done = isDone(a);
+          setScore(a.listing.key, scoreEntry(a, done));
+          recordSaved(a, done);
+        }
+      }
+      await flushSaved();
+      await broadcast();
+      sendResponse({ ok: true, assumptions });
     })();
     return true;
   }

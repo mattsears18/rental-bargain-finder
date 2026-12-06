@@ -52,6 +52,24 @@ function fmtAddress(street: unknown, city: unknown, state: unknown, zip: unknown
  *  - the data-hdp-srp-context homeInfo on a card ({zpid, price, latitude, longitude, zestimate, daysOnZillow, priceChange, ...})
  *  - detail gdpClientCache property ({zpid, price, zestimate, address{}, latitude, resoFacts, priceHistory?, ...})
  */
+
+function unitsOf(o: Obj): number | undefined {
+  const n = num(o.unitCount ?? o.numberOfUnitsTotal ?? o.numberOfUnits ?? (o.resoFacts as Obj | undefined)?.atUnitCount ?? (o.resoFacts as Obj | undefined)?.unitCount);
+  return n != null && n >= 1 && n <= 200 ? Math.round(n) : undefined;
+}
+
+function unitRentsOf(o: Obj): number[] | undefined {
+  const raw = o.unitRents ?? o.unitRentList ?? (o.resoFacts as Obj | undefined)?.unitRents;
+  if (!Array.isArray(raw)) return undefined;
+  const rents = raw.map((x) => money(typeof x === "object" && x ? (x as Obj).rent ?? (x as Obj).price ?? x : x)).filter((n): n is number => n != null);
+  return rents.length ? rents : undefined;
+}
+
+function taxRateOf(o: Obj): number | undefined {
+  const n = num(o.propertyTaxRate ?? o.taxRate);
+  return n != null && n > 0 && n < 20 ? n : undefined;
+}
+
 function bedsBaths(v: unknown): number | undefined {
   const n = num(v);
   return n != null && n >= 0 && n < 100 ? n : undefined;
@@ -174,6 +192,12 @@ export function fromZillowObj(o: Obj, fallbackKey?: string): Listing | undefined
     daysOnMarket: dom,
     beds: bedsBaths(info.beds ?? info.bedrooms),
     baths: bedsBaths(info.baths ?? info.bathrooms),
+    rentZestimate: money(info.rentZestimate ?? info.rentZestimateLow ?? o.rentZestimate),
+    unitRents: unitRentsOf(info) ?? unitRentsOf(o),
+    units: unitsOf(info) ?? unitsOf(o),
+    taxAnnual: money(info.taxPaid ?? info.annualTax ?? info.taxAnnualAmount ?? info.propertyTaxes),
+    taxAssessedValue: money(info.taxAssessedValue),
+    propertyTaxRate: taxRateOf(info) ?? taxRateOf(o),
     originalList: originalList ?? money(info.originalList ?? info.listPriceOriginal),
     priceCuts: cuts.length ? cuts : undefined,
     description: typeof info.description === "string" ? info.description : undefined,

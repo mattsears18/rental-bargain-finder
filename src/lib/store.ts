@@ -6,6 +6,7 @@
  */
 import { countyHint } from "./geo";
 import { compareScores } from "./score-label";
+import { scoreInvest, type InvestAssumptions, type InvestSortKey, investSortValue } from "./invest";
 import type { LandCheck, Listing } from "./types";
 
 export type CountyKey = "fayette" | "madison";
@@ -78,6 +79,17 @@ export interface SavedListing {
   parcelId?: string;
   /** Observed list prices, oldest first; a point is added only when the price changes. */
   priceHistory?: PricePoint[];
+  // Investment / rental (optional until a rent estimate exists).
+  rent?: number;
+  rentSource?: string;
+  rentRatio?: number;
+  /** "1.12%" display form, kept so older rows still show a ratio if needed. */
+  ratioPct?: string;
+  onePct?: "pass" | "near" | "fail";
+  grossYield?: number;
+  cashFlow?: number;
+  investScore?: number;
+  units?: number;
 }
 
 export type SavedMap = Record<string, SavedListing>;
@@ -151,6 +163,7 @@ export interface ScoredInput {
   listing: Listing;
   parcelCounty?: string;
   land?: LandCheck;
+  assumptions?: InvestAssumptions;
   score: { score: number; confidence: "high" | "medium" | "low"; gap: number; expected: number; reason: string };
   stage: Stage;
   final: boolean;
@@ -205,6 +218,33 @@ export function toRecord(input: ScoredInput, now: number): SavedListing | undefi
     frontage: typeof land?.roadFrontage === "boolean" ? land.roadFrontage : undefined,
     parcelId: land?.parcel?.id,
     priceHistory: [{ t: now, price: Math.round(l.listPrice) }],
+    ...investFields(l, land, input.assumptions),
+  };
+}
+
+function investFields(l: Listing, land: LandCheck | undefined, assumptions?: InvestAssumptions): Partial<SavedListing> {
+  const inv = scoreInvest({
+    listPrice: l.listPrice!,
+    rentZestimate: l.rentZestimate,
+    unitRents: l.unitRents,
+    units: l.units,
+    acsRent: land?.acsRent,
+    taxAnnual: l.taxAnnual,
+    taxAssessedValue: l.taxAssessedValue,
+    propertyTaxRate: l.propertyTaxRate,
+    assumptions,
+  });
+  if (!inv) return {};
+  return {
+    rent: inv.rent,
+    rentSource: inv.rentSource,
+    rentRatio: Math.round(inv.ratio * 1e6) / 1e6,
+    ratioPct: inv.ratioPct,
+    onePct: inv.onePct,
+    grossYield: Math.round(inv.grossYield * 1e4) / 1e4,
+    cashFlow: Math.round(inv.cashFlow),
+    investScore: inv.investScore,
+    units: inv.unitsUsed > 1 ? inv.unitsUsed : l.units,
   };
 }
 
@@ -218,7 +258,7 @@ export function mergeHistory(a: PricePoint[] = [], b: PricePoint[] = []): PriceP
 
 /** Fields a later, thinner record (e.g. a quick pass before the land checks) must not erase. */
 const DETAIL_KEYS = [
-  "city", "zip", "homeType", "beds", "baths", "zestimate", "sqft", "acres", "dom", "floodZone", "sfha", "floodway", "slopePct", "soil", "septic",
+  "city", "zip", "homeType", "beds", "baths", "zestimate", "sqft", "acres", "rent", "rentSource", "rentRatio", "ratioPct", "onePct", "grossYield", "cashFlow", "investScore", "units", "dom", "floodZone", "sfha", "floodway", "slopePct", "soil", "septic",
   "epaCount", "epaNearestMi", "epaNearest", "frontage", "parcelId",
 ] as const;
 
@@ -270,9 +310,15 @@ export interface Filters {
   /** Listed on Zillow for at most this many days. */
   maxDom?: number;
   showStale: boolean;
+  /** Only listings that meet the 1% rule (monthly rent / price >= 1%). */
+  onePctOnly?: boolean;
+  sort?: SortKey;
 }
 
-export const DEFAULT_FILTERS: Filters = { county: "all", types: [], city: "", zip: "", showStale: false };
+export type SortKey = "bargain" | "invest" | "rentRatio" | "cashFlow";
+
+export const DEFAULT_FILTERS: Filters = { county: "all", types: [], city: "", zip: "", showStale: false, onePctOnly: false, sort: "bargain" };
+export const DEFAULT_SORT: SortKey = "bargain";
 
 const TYPE_KEYS = Object.keys(TYPE_LABELS) as TypeKey[];
 const numOrUndef = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
@@ -296,6 +342,8 @@ export function normalizeFilters(raw: unknown): Filters {
     maxLot: numOrUndef(r.maxLot),
     maxDom: numOrUndef(r.maxDom),
     showStale: r.showStale === true,
+    onePctOnly: r.onePctOnly === true,
+    sort: r.sort === "invest" || r.sort === "rentRatio" || r.sort === "cashFlow" || r.sort === "bargain" ? r.sort : "bargain",
   };
 }
 
@@ -348,6 +396,7 @@ export function matchesFilters(r: SavedListing, f: Filters, now: number): boolea
     const d = domNow(r, now);
     if (d == null || d > f.maxDom) return false;
   }
+  if (f.onePctOnly && r.onePct !== "pass") return false;
   return true;
 }
 
@@ -359,6 +408,18 @@ export interface Ranked {
   hiddenStale: number;
 }
 
+
+export function compareSaved(a: SavedListing, b: SavedListing, sort: SortKey = "bargain"): number {
+  if (sort === "bargain") return compareScores(a, b);
+  const av = investSortValue(sort as InvestSortKey, a);
+  const bv = investSortValue(sort as InvestSortKey, b);
+  const aMissing = av == null;
+  const bMissing = bv == null;
+  if (aMissing !== bMissing) return aMissing ? 1 : -1;
+  if (av != null && bv != null && av !== bv) return bv - av;
+  return compareScores(a, b);
+}
+
 /** Filter and rank the whole saved dataset: score desc, then gap desc, then most recently seen. */
 export function rankSaved(map: SavedMap | SavedListing[], f: Filters, now: number): Ranked {
   const all = Array.isArray(map) ? map : Object.values(map);
@@ -366,7 +427,7 @@ export function rankSaved(map: SavedMap | SavedListing[], f: Filters, now: numbe
   const staleCount = matches.filter((r) => isStale(r, now)).length;
   const rows = matches
     .filter((r) => f.showStale || !isStale(r, now))
-    .sort(compareScores);
+    .sort((a, b) => compareSaved(a, b, f.sort ?? "bargain"));
   return { rows, total: all.length, stale: all.filter((r) => isStale(r, now)).length, hiddenStale: f.showStale ? 0 : staleCount };
 }
 
