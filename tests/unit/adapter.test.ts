@@ -6,8 +6,9 @@ import { JSDOM } from "jsdom";
 // These pages are REAL zillow.com server responses captured with scripts/capture-live.mjs (not hand-made markup).
 const fx = (name: string) => join(__dirname, "../../fixtures/live", name);
 
-async function load(file: string, url: string) {
+async function load(file: string, url: string, mutate?: (doc: Document) => void) {
   const dom = new JSDOM(readFileSync(fx(file), "utf8"), { url });
+  mutate?.(dom.window.document);
   Object.assign(globalThis, { document: dom.window.document, location: dom.window.location });
   vi.resetModules();
   return (await import("../../src/content/adapter")).readPage();
@@ -74,6 +75,24 @@ describe("adapter on real Zillow markup", () => {
     expect(c.zpid).toBe("105886046");
     expect(c.listPrice).toBeGreaterThan(10_000);
     expect(c.lat).toBeGreaterThan(37);
+    // Embedded history has no events: the run after the June 2025 sale is the current listing.
+    expect(c.originalList).toBe(315000);
+    expect(c.priceCuts?.map((x) => x.amount)).toEqual([16000, 4100]);
+    expect(c.daysOnMarket).toBeGreaterThan(90);
+  });
+
+  it("price-history table cells like \"$200,000+60%\" parse to the first dollar amount", async () => {
+    const snap = await load("lexington-detail.html", "https://www.zillow.com/homedetails/2833-Clays-Mill-Rd-Lexington-KY-40503/77557354_zpid/", (doc) => {
+      const t = doc.createElement("table");
+      t.innerHTML = "<thead><tr><th>Date</th><th>Event</th><th>Price</th></tr></thead><tbody>" +
+        "<tr><td>9/1/2026</td><td>Listed for sale</td><td>$320,000+60%</td></tr>" +
+        "<tr><td>11/1/2026</td><td>Price change</td><td>$300,000-6.3%$150/sqft</td></tr>" +
+        "<tr><td>5/1/2010</td><td>Sold</td><td>$200,000</td></tr></tbody>";
+      doc.body.appendChild(t);
+    });
+    const c = snap.current!;
+    expect(c.originalList).toBe(320000);
+    expect(c.priceCuts?.map((x) => x.amount)).toEqual([20000]);
   });
 
   it("detects a stale JSON page after an SPA navigation and falls back to the cards on screen", async () => {

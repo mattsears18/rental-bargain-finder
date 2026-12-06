@@ -94,20 +94,40 @@ export function fromZillowObj(o: Obj, fallbackKey?: string): Listing | undefined
     if (amt) cuts.push({ amount: amt });
   }
   let originalList: number | undefined;
+  let listedOn: string | undefined;
   const hist = info.priceHistory;
   if (Array.isArray(hist)) {
     const rows = (hist as Obj[])
       .map((r) => ({ event: String(r.event ?? ""), price: money(r.price), date: String(r.date ?? "") }))
       .filter((r) => r.price);
     const chron = [...rows].sort((a, b) => a.date.localeCompare(b.date));
-    const listed = chron.find((r) => /listed for sale/i.test(r.event));
-    if (listed?.price) originalList = listed.price;
-    cuts.length = 0;
-    for (let i = 1; i < chron.length; i++) {
-      if (/price change|price cut|reduc/i.test(chron[i].event) && chron[i].price! < chron[i - 1].price!)
-        cuts.push({ amount: chron[i - 1].price! - chron[i].price!, date: chron[i].date });
+    const hasEvents = chron.some((r) => r.event);
+    let run: typeof chron = [];
+    if (hasEvents) {
+      // Current listing run = rows since the last "Listed for sale".
+      let start = -1;
+      chron.forEach((r, i) => /listed for sale/i.test(r.event) && (start = i));
+      if (start >= 0) run = chron.slice(start).filter((r, i) => i === 0 || /price change|price cut|reduc/i.test(r.event));
+    } else {
+      // Zillow's embedded JSON history has dates and prices but no events: treat rows after the
+      // last sale (or within the past year) as the current listing run.
+      const soldOn = typeof info.dateSoldString === "string" && info.dateSoldString ? info.dateSoldString : undefined;
+      const yearAgo = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+      const cutoff = soldOn && soldOn > yearAgo ? soldOn : yearAgo;
+      run = chron.filter((r) => r.date > cutoff);
+    }
+    if (run.length) {
+      originalList = run[0].price;
+      listedOn = run[0].date;
+      cuts.length = 0;
+      for (let i = 1; i < run.length; i++)
+        if (run[i].price! < run[i - 1].price!) cuts.push({ amount: run[i - 1].price! - run[i].price!, date: run[i].date });
     }
   }
+  let dom = num(info.daysOnZillow ?? info.daysOnMarket);
+  if (dom == null && num(info.secondsOnZillow) != null) dom = Math.floor(num(info.secondsOnZillow)! / 86400);
+  if (dom == null && listedOn && /^\d{4}-\d{2}-\d{2}$/.test(listedOn))
+    dom = Math.max(0, Math.floor((Date.now() - Date.parse(listedOn)) / 864e5));
   const url = typeof o.detailUrl === "string" ? o.detailUrl : typeof o.url === "string" ? o.url : undefined;
   if (!zpid && lat == null && !price) return undefined;
   if (!price && lat == null) return undefined;
@@ -140,7 +160,7 @@ export function fromZillowObj(o: Obj, fallbackKey?: string): Listing | undefined
     zestimate,
     livingAreaSqft: living && living > 0 ? living : undefined,
     lotAcres,
-    daysOnMarket: num(info.daysOnZillow ?? info.daysOnMarket),
+    daysOnMarket: dom,
     originalList: originalList ?? money(info.originalList ?? info.listPriceOriginal),
     priceCuts: cuts.length ? cuts : undefined,
     description: typeof info.description === "string" ? info.description : undefined,
@@ -279,7 +299,9 @@ function parsePriceHistoryDom(): Obj[] {
       const [date, event, priceText] = cells;
       const m = date.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
       const iso = m ? `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : date;
-      const price = money(priceText.split("$").slice(0, 2).join("$"));
+      // The cell reads like "$200,000+60%" or "$294,900$145/sqft": take only the first dollar amount.
+      const pm = priceText.match(/\$\s*([\d,]+(?:\.\d+)?)\s*([KM])?/i);
+      const price = pm ? Number(pm[1].replace(/,/g, "")) * (pm[2] ? (/k/i.test(pm[2]) ? 1e3 : 1e6) : 1) : undefined;
       if (price) rows.push({ date: iso, event, price });
     }
     if (rows.length) break;
@@ -379,6 +401,7 @@ export function readPage(): PageSnapshot {
         const withHist = fromZillowObj({ zpid: current.zpid ?? "0", price: current.listPrice ?? 1, priceHistory: hist, latitude: current.lat ?? 0 });
         if (withHist?.priceCuts) current.priceCuts = withHist.priceCuts;
         if (withHist?.originalList) current.originalList = withHist.originalList;
+        if (current.daysOnMarket == null && withHist?.daysOnMarket != null) current.daysOnMarket = withHist.daysOnMarket;
       }
       if (!current.zestimate) {
         const z = document.querySelector("[data-testid='primary-zestimate'], [data-testid='zestimate-text']")?.textContent;

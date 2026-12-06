@@ -36,7 +36,7 @@ function render(analysis?: Analysis) {
   ring.className = `ring ${tone(s?.score)}`;
   document.getElementById("address")!.textContent = analysis.listing.address ?? "This listing";
   document.getElementById("confidence")!.textContent = s
-    ? `${s.confidence} confidence · ${analysis.compsCount} comps (${analysis.compsPrimary ?? "n/a"})`
+    ? `${s.confidence} confidence · ${analysis.compsCount ? `${analysis.compsCount} comps (${analysis.compsPrimary === "fayette-pva" ? "Fayette PVA sales" : "sold homes on this page"})` : "no nearby sale comps · based on Zestimate and area baseline"}`
     : analysis.scoreError ?? "Waiting for a score";
   document.getElementById("reason")!.textContent = s?.reason ?? "";
   const p = s?.parts.expected;
