@@ -284,6 +284,8 @@ export function scoreListing(input: ScoreInput, now = new Date()): BargainScore 
     thinLand,
   );
   if (parts.comps?.sizeBlind && confidence === "high") confidence = "medium";
+  // A size-blind median with no Zestimate to keep it honest is a weak signal.
+  if (parts.comps?.sizeBlind && !parts.zestimate) confidence = "low";
   const result: BargainScore = {
     score,
     confidence,

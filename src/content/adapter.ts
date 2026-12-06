@@ -113,7 +113,20 @@ export function fromZillowObj(o: Obj, fallbackKey?: string): Listing | undefined
   if (!price && lat == null) return undefined;
   const status =
     typeof info.homeStatus === "string" ? info.homeStatus : typeof o.statusType === "string" ? (o.statusType as string) : undefined;
+  // Zillow homeType → PVA-style class, so phase-1 comps compare homes with homes (not land or commercial sales).
+  const homeType = String(info.homeType ?? "").toUpperCase();
+  const propertyClass =
+    homeType === "LOT" || homeType === "LAND"
+      ? "land"
+      : /SINGLE|TOWN|CONDO|MANUFACTURED|APARTMENT/.test(homeType)
+        ? "R"
+        : homeType === "MULTI_FAMILY"
+          ? "M"
+          : living && living > 0
+            ? "R"
+            : undefined;
   return {
+    propertyClass,
     key: zpid ? `zpid:${zpid}` : fallbackKey ?? `loc:${lat},${lon},${address ?? ""}`,
     url,
     zpid,
