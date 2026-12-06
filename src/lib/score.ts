@@ -93,7 +93,7 @@ export function compsEstimate(
 export const SIZE_BLIND_BAND = 0.3;
 
 function blendExpected(input: ScoreInput, used: Comp[]) {
-  let ce: ReturnType<typeof compsEstimate> & { sizeBlind?: boolean } = compsEstimate(used, input);
+  let ce: (NonNullable<ReturnType<typeof compsEstimate>> & { sizeBlind?: boolean }) | undefined = compsEstimate(used, input);
   if (ce && ce.unit === "price" && input.livingAreaSqft) {
     ce = { ...ce, sizeBlind: true };
     if (input.zestimate && input.zestimate > 0) {

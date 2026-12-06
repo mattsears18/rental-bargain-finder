@@ -16,7 +16,8 @@ import {
 } from "../lib/store";
 
 // Leaflet and leaflet.heat are loaded as globals from vendor scripts.
-declare const L: any;
+import type * as Leaflet from "leaflet";
+declare const L: typeof Leaflet & { heatLayer: (pts: [number, number, number][], opts: object) => Leaflet.Layer };
 
 function tone(score?: number) {
   if (score == null) return "";
@@ -132,9 +133,9 @@ function render(analysis?: Analysis) {
 }
 
 let lastFit = "";
-let map: L.Map | undefined;
-let pinLayer: L.LayerGroup | undefined;
-let heatLayer: L.Layer | undefined;
+let map: Leaflet.Map | undefined;
+let pinLayer: Leaflet.LayerGroup | undefined;
+let heatLayer: Leaflet.Layer | undefined;
 const heatOn = () => (document.getElementById("heat") as HTMLInputElement).checked;
 
 function colorFor(score?: number) {
@@ -159,10 +160,12 @@ function renderMap(
   }
   pinLayer?.remove();
   heatLayer?.remove();
-  pinLayer = L.layerGroup();
+  const theMap = map;
+  const pins = L.layerGroup();
+  pinLayer = pins;
   const pts: [number, number, number][] = [];
   let scoredCount = 0;
-  const bounds: L.LatLngExpression[] = [];
+  const bounds: Leaflet.LatLngExpression[] = [];
   for (const l of listings) {
     if (l.lat == null || l.lon == null) continue;
     const raw = scoreMap[l.key]?.score;
@@ -180,24 +183,25 @@ function renderMap(
     m.bindPopup(
       `<strong>${l.url ? `<a href="${escapeHtml(l.url)}" target="_blank" rel="noreferrer">${escapeHtml(l.address ?? "Listing")}</a>` : escapeHtml(l.address ?? "Listing")}</strong><br>${l.listPrice ? l.listPrice.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }) : ""} ${escapeHtml(scoreMap[l.key]?.badge ?? "")}`,
     );
-    pinLayer.addLayer(m);
+    pins.addLayer(m);
   }
   document.getElementById("map-count")!.textContent = `${bounds.length} plotted · ${scoredCount} scored`;
-  pinLayer.addTo(map);
+  pins.addTo(theMap);
   if (heatOn() && pts.length) {
-    heatLayer = L.heatLayer(pts, {
+    const heat = L.heatLayer(pts, {
       radius: 30,
       blur: 22,
       maxZoom: 15,
       max: 1,
       gradient: { 0.2: "#a33b32", 0.5: "#e0b23c", 0.8: "#2e9a5a", 1: "#0b6b36" },
     });
-    heatLayer.addTo(map);
+    heat.addTo(theMap);
+    heatLayer = heat;
   }
   if (bounds.length) {
     const key = `${bounds.length}:${bounds[0]}`;
     if (key !== lastFit) {
-      map.fitBounds(bounds as L.LatLngBoundsExpression, { padding: [20, 20], maxZoom: 15 });
+      theMap.fitBounds(bounds as Leaflet.LatLngBoundsExpression, { padding: [20, 20], maxZoom: 15 });
       lastFit = key;
     }
   }

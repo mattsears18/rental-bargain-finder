@@ -43,7 +43,9 @@ const land: LandCheck = {
 async function scoreOf(l: Listing) {
   const { comps } = await getComps({ lat: l.lat!, lon: l.lon!, propertyClass: l.propertyClass });
   const input = buildScoreInput(l, land, comps)!;
-  return { input, score: scoreListing(input) };
+  const score = scoreListing(input);
+  if ("error" in score) throw new Error(score.error);
+  return { input, score };
 }
 
 describe("a property's score does not depend on what else is in view", () => {
@@ -84,7 +86,8 @@ describe("a property's score does not depend on what else is in view", () => {
     const base = await scoreOf(target);
     expect(base.score.score).toBeGreaterThanOrEqual(0);
     // Sensitivity check: had the area median come from the neighbours (here 2 days), this listing's score would have moved.
-    expect(scoreListing({ ...base.input, areaMedianDom: 2 }).score).not.toBe(base.score.score);
+    const moved = scoreListing({ ...base.input, areaMedianDom: 2 });
+    expect("error" in moved ? -1 : moved.score).not.toBe(base.score.score);
     for (const [name, edit] of Object.entries(variants)) {
       const got = (await readWith(edit)).find((l) => l.zpid === "77552046");
       expect(got, name).toBeTruthy();

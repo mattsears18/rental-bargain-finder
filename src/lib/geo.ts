@@ -1,21 +1,16 @@
+import { countyAt } from "./counties";
 export const FAYETTE_FIPS = "21067";
 export const MADISON_FIPS = "21151";
 export const KY_FIPS = "21";
 
-/** Approximate county boxes used only to pick a parcel service first. */
-export const COUNTY_BOXES = {
-  fayette: { minLat: 37.96, maxLat: 38.17, minLon: -84.66, maxLon: -84.37 },
-  madison: { minLat: 37.52, maxLat: 37.91, minLon: -84.53, maxLon: -84.12 },
-} as const;
-
 export type CountyId = "fayette" | "madison";
 
+/** The target county a point is in (Census county outlines), or undefined outside both. */
 export function countyHint(lat: number, lon: number): CountyId | undefined {
-  for (const [id, b] of Object.entries(COUNTY_BOXES) as [CountyId, (typeof COUNTY_BOXES)["fayette"]][]) {
-    if (lat >= b.minLat && lat <= b.maxLat && lon >= b.minLon && lon <= b.maxLon) return id;
-  }
-  return undefined;
+  return countyAt(lat, lon);
 }
+
+export { COUNTY_BOXES } from "./counties";
 
 export function haversineMiles(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 3958.8;
