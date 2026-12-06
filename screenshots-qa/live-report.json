@@ -1,55 +1,40 @@
 {
-  "startedAt": "2026-12-06T01:39:51.556Z",
-  "lexington_search": {
+  "startedAt": "2026-12-06T02:01:23.628Z",
+  "richmond_search": {
     "afterScroll": {
       "cards": 15,
       "badges": 15,
-      "scored": 15,
+      "scored": 13,
       "nodata": 0,
-      "pending": 0,
-      "challenge": true,
+      "pending": 2,
+      "challenge": false,
       "sample": [
-        "0 · 73% over comps · out of flood zone",
-        "47 · 2% over comps",
-        "45 · 3% over comps",
-        "100 · 23% under comps",
-        "~53 · 1% over zestimate",
-        "0 · 42% over comps",
-        "58 · 4% under comps",
-        "67 · 8% under comps",
-        "11 · 26% over comps",
-        "~13 · area baseline only · out of flood zone",
-        "75 · 12% under comps",
-        "100 · 30% under comps"
+        "~49 · at expected price",
+        "~5 · area baseline only · out of flood zone",
+        "~43 · 4% over zestimate",
+        "~44 · 3% over zestimate",
+        "~31 · area baseline only · out of flood zone",
+        "~57 · 2% over zestimate",
+        "~58 · 2% over zestimate",
+        "~46 · 2% over zestimate",
+        "~44 · 3% over zestimate",
+        "~42 · 4% over zestimate",
+        "~45 · 2% over zestimate",
+        "~43 · 3% over zestimate"
       ]
     },
     "panel": {
-      "mapCount": "41 plotted · 23 scored",
+      "mapCount": "41 plotted · 29 scored",
       "pins": 41,
-      "status": "41 listings in view · 41 scored · land checks done for 4"
+      "status": "41 listings in view · 30 scored · land checks done for 2"
     },
     "heatCanvas": 1,
     "afterPagination": {
       "status": "blocked by Zillow Press & Hold challenge (not bypassed)",
-      "url": "https://www.zillow.com/lexington-ky/?searchQueryState=%7B%22pagination%22%3A%7B%22currentPage%22%3A2%7D%2C%22isMapVisible%22%3Atrue%2C%22mapBounds%22%3A%7B%22west%22%3A-84.78192876953125%2C%22east%22%3A-84.16120123046875%2C%22south%22%3A37.611108337460976%2C%22north%22%3A38.43866988952111%7D%2C%22regionSelection%22%3A%5B%7B%22regionId%22%3A25574%2C%22regionType%22%3A6%7D%5D%2C%22filterState%22%3A%7B%22sort%22%3A%7B%22value%22%3A%22globalrelevanceex%22%7D%7D%2C%22isListVisible%22%3Atrue%7D"
+      "url": "https://www.zillow.com/richmond-ky/?searchQueryState=%7B%22pagination%22%3A%7B%22currentPage%22%3A2%7D%2C%22isMapVisible%22%3Atrue%2C%22mapBounds%22%3A%7B%22west%22%3A-84.61783976953126%2C%22east%22%3A-83.99711223046876%2C%22south%22%3A37.35078352924988%2C%22north%22%3A38.181260512906455%7D%2C%22regionSelection%22%3A%5B%7B%22regionId%22%3A6750%2C%22regionType%22%3A6%7D%5D%2C%22filterState%22%3A%7B%22sort%22%3A%7B%22value%22%3A%22globalrelevanceex%22%7D%7D%2C%22isListVisible%22%3Atrue%7D"
     }
   },
-  "richmond_search_blocked_attempt_1": "2026-12-06T01:42:24.504Z",
-  "richmond_search_blocked_attempt_2": "2026-12-06T01:45:55.024Z",
-  "richmond_search_blocked_attempt_3": "2026-12-06T01:49:25.968Z",
-  "lexington_detail_blocked_attempt_1": "2026-12-06T01:52:56.592Z",
-  "lexington_detail": {
-    "url": "https://www.zillow.com/homedetails/107-Loch-Lomond-Dr-Lexington-KY-40517/77552046_zpid/",
-    "panel": {
-      "ring": "0",
-      "address": "107 Loch Lomond Dr, Lexington, KY 40517",
-      "confidence": "medium confidence · 112 comps (fayette-pva)",
-      "price": "List price$425,000Expected price$245,501Comps$270,000 · 97 salesArea baseline (ACS, trended)$188,338Gap-73.1%Days on Zillow5Septic: very limited soils-15EPA rcra site 0.08 mi away-15",
-      "land": "Flood zoneX · area of minimal flood hazardSoils / septicvery limited · Lowell-Bluegrass silt loams, 2 to 6 percent slopesSlope1.1% · Open-Meteo 90 mEPA sites ≤ 0.5 mircra 0.08 mi; rcra 0.20 mi; rcra 0.21 mi · +10 moreRoad frontageYes · Loch Lomond Dr",
-      "landNote": "",
-      "mapCount": "1 plotted · 0 scored",
-      "pins": 1,
-      "resultsStatus": "1 listings in view · 1 scored · land checks done for 1"
-    }
-  }
+  "richmond_detail_blocked_attempt_1": "2026-12-06T02:03:55.688Z",
+  "richmond_detail_blocked_attempt_2": "2026-12-06T02:07:26.339Z",
+  "richmond_detail_blocked_attempt_3": "2026-12-06T02:10:57.304Z"
 }

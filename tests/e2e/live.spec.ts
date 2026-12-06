@@ -143,8 +143,8 @@ for (const [label, shot] of [
   ["richmond", "live-detail-richmond-panel.png"],
 ] as const) {
   test(`live ${label} detail page populates the side panel`, async () => {
-    test.setTimeout(600_000);
-    const url = label === "lexington" ? lexDetail : richDetail;
+    test.setTimeout(1_200_000);
+    const url = (label === "lexington" ? lexDetail || process.env.LEX_DETAIL_URL : richDetail || process.env.RICH_DETAIL_URL) ?? "";
     test.skip(!url, "no detail link captured from the live search");
     const page = await context.newPage();
     await gotoLive(page, url, `${label}_detail`);
