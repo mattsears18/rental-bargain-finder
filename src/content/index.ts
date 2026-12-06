@@ -1,6 +1,6 @@
-import { cardElements, readPage, type PageSnapshot } from "./adapter";
+import { cardElements, ingestSearchResponse, readPage, type PageSnapshot } from "./adapter";
 
-type ScoreMap = Record<string, { badge: string; score: number }>;
+type ScoreMap = Record<string, { badge: string; score: number; final?: boolean }>;
 
 let scores: ScoreMap = {};
 
@@ -38,6 +38,9 @@ function paint() {
       if (badge.textContent !== hit.badge) badge.textContent = hit.badge;
       badge.dataset.tone = tone(hit.score);
       badge.dataset.state = hit.score < 0 ? "nodata" : "scored";
+      // Provisional until land and slope checks finish: dimmed with a "checking…" tail (see badges.css).
+      badge.dataset.final = hit.final === false ? "0" : "1";
+      badge.title = hit.final === false ? "Provisional score: flood, soils, parcel and slope checks are still running" : "";
     } else if (!badge.textContent) {
       badge.textContent = "Scoring…";
       badge.dataset.tone = "wait";
@@ -70,6 +73,14 @@ function tick() {
   }
   paint();
 }
+
+// Search responses the page itself received (copied by hook.ts in the page world): the full set behind a map pan or zoom.
+window.addEventListener("message", (ev: MessageEvent) => {
+  if (ev.source !== window || ev.origin !== window.location.origin) return;
+  const text = (ev.data as Record<string, unknown> | null)?.["bargain-finder:search-response"];
+  if (typeof text !== "string") return;
+  if (ingestSearchResponse(text) > 0) schedule();
+});
 
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === "SCORES" && msg.scores) {

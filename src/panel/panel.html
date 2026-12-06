@@ -16,7 +16,40 @@
         <span id="progress-text"></span>
         <span class="progress-track" aria-hidden="true"><span id="progress-bar" class="progress-bar"></span></span>
       </div>
+      <nav class="tabs" role="tablist">
+        <button id="tab-page" type="button" role="tab" aria-selected="true">This page</button>
+        <button id="tab-top" type="button" role="tab" aria-selected="false">Top scored <span id="top-count" class="count"></span></button>
+      </nav>
     </header>
+    <div id="top-view" hidden>
+      <section>
+        <h2>Top scored properties</h2>
+        <p class="muted small">Every listing Bargain Finder has scored in Fayette and Madison Counties, best first. It grows as you browse Zillow.</p>
+        <div class="filters">
+          <label>County
+            <select id="f-county">
+              <option value="all">All</option>
+              <option value="fayette">Fayette</option>
+              <option value="madison">Madison</option>
+            </select>
+          </label>
+          <label>Type <select id="f-type"><option value="all">All types</option></select></label>
+          <label>Min price <input id="f-min" type="number" min="0" step="5000" placeholder="any" inputmode="numeric" /></label>
+          <label>Max price <input id="f-max" type="number" min="0" step="5000" placeholder="any" inputmode="numeric" /></label>
+        </div>
+        <div class="filters">
+          <label class="check"><input id="f-stale" type="checkbox" /> Show stale (not seen in 7+ days)</label>
+          <button id="f-reset" type="button" class="link">Reset filters</button>
+        </div>
+        <p class="muted small" id="top-summary"></p>
+        <ol id="top-rows" class="top-rows"></ol>
+        <button id="top-more" type="button" hidden>Show 100 more</button>
+        <div class="danger-zone">
+          <button id="clear-saved" type="button" class="link danger">Clear saved listings…</button>
+          <span class="muted small" id="clear-note"></span>
+        </div>
+      </section>
+    </div>
     <div id="empty" class="empty">Open a Zillow listing or search in Madison or Fayette County.</div>
     <div id="results" hidden>
       <section>

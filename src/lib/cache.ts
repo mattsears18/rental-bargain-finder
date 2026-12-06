@@ -27,7 +27,24 @@ export async function cacheSet<T>(key: string, value: T, ttlMs: number): Promise
   const row = { exp: Date.now() + ttlMs, value };
   mem.set(key, row);
   const st = storage();
-  if (st) await st.set({ [key]: row });
+  // A full or unavailable store must never fail a land check: the in-memory copy still serves this session.
+  if (st) await st.set({ [key]: row }).catch(() => undefined);
+}
+
+/** Drop expired cache rows once at startup so the cache cannot grow without bound. */
+export async function cachePruneExpired(): Promise<void> {
+  const st = storage();
+  if (!st) return;
+  try {
+    const all = await st.get(null);
+    const now = Date.now();
+    const doomed = Object.entries(all)
+      .filter(([k, v]) => k !== "saved" && v && typeof v === "object" && "exp" in (v as object) && (v as { exp: number }).exp < now)
+      .map(([k]) => k);
+    if (doomed.length) await st.remove(doomed);
+  } catch {
+    // best effort
+  }
 }
 
 export function coordKey(lat: number, lon: number, decimals = 4): string {

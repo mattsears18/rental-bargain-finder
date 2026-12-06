@@ -1,14 +1,12 @@
 import type { Listing } from "../lib/types";
-import type { OnPageSold } from "../lib/comps";
 
 export interface PageSnapshot {
   current?: Listing;
   results: Listing[];
-  sold: OnPageSold[];
   url: string;
   title?: string;
   /** Where the results came from, for debugging and tests. */
-  source?: { json: number; dom: number; fresh: boolean };
+  source?: { json: number; dom: number; fresh: boolean; xhr: number };
 }
 
 type Obj = Record<string, unknown>;
@@ -16,6 +14,12 @@ type Obj = Record<string, unknown>;
 function money(v: unknown): number | undefined {
   if (typeof v === "number" && Number.isFinite(v) && v > 0) return v;
   if (typeof v === "string") {
+    const suffix = v.trim().match(/^\$?\s*([\d,]*\.?\d+)\s*([KM])\b/i);
+    if (suffix) {
+      const base = Number(suffix[1].replace(/,/g, ""));
+      const n = base * (/k/i.test(suffix[2]) ? 1e3 : 1e6);
+      return Number.isFinite(n) && n > 0 ? n : undefined;
+    }
     const n = Number(v.replace(/[^0-9.]/g, ""));
     return Number.isFinite(n) && n > 0 ? n : undefined;
   }
@@ -128,7 +132,8 @@ export function fromZillowObj(o: Obj, fallbackKey?: string): Listing | undefined
   if (dom == null && num(info.secondsOnZillow) != null) dom = Math.floor(num(info.secondsOnZillow)! / 86400);
   if (dom == null && listedOn && /^\d{4}-\d{2}-\d{2}$/.test(listedOn))
     dom = Math.max(0, Math.floor((Date.now() - Date.parse(listedOn)) / 864e5));
-  const url = typeof o.detailUrl === "string" ? o.detailUrl : typeof o.url === "string" ? o.url : undefined;
+  const rawUrl = typeof o.detailUrl === "string" ? o.detailUrl : typeof o.url === "string" ? o.url : undefined;
+  const url = rawUrl && rawUrl.startsWith("/") ? `https://www.zillow.com${rawUrl}` : rawUrl;
   if (!zpid && lat == null && !price) return undefined;
   if (!price && lat == null) return undefined;
   const status =
@@ -147,6 +152,7 @@ export function fromZillowObj(o: Obj, fallbackKey?: string): Listing | undefined
             : undefined;
   return {
     propertyClass,
+    homeType: homeType || undefined,
     key: zpid ? `zpid:${zpid}` : fallbackKey ?? `loc:${lat},${lon},${address ?? ""}`,
     url,
     zpid,
@@ -189,8 +195,7 @@ function dig(o: unknown, path: string[]): unknown {
   return cur;
 }
 
-function searchListings(data: unknown): Listing[] {
-  const sr = dig(data, ["props", "pageProps", "searchPageState", "cat1", "searchResults"]) as Obj | undefined;
+function listingsFromSearchResults(sr: Obj | undefined): Listing[] {
   const out: Listing[] = [];
   const seen = new Set<string>();
   if (!sr) return out;
@@ -198,6 +203,7 @@ function searchListings(data: unknown): Listing[] {
     const arr = sr[name];
     if (!Array.isArray(arr)) continue;
     for (const r of arr as Obj[]) {
+      if (!r || typeof r !== "object") continue;
       const l = fromZillowObj(r);
       if (l && !seen.has(l.key)) {
         seen.add(l.key);
@@ -206,6 +212,44 @@ function searchListings(data: unknown): Listing[] {
     }
   }
   return out;
+}
+
+function searchListings(data: unknown): Listing[] {
+  return listingsFromSearchResults(dig(data, ["props", "pageProps", "searchPageState", "cat1", "searchResults"]) as Obj | undefined);
+}
+
+/**
+ * Listings in a search response body that Zillow already sent to this page (the async-create-search-page-state
+ * response behind a map pan, zoom or filter change: cat1.searchResults.mapResults / listResults). Anything that is not
+ * that JSON (a bot-check page, an error) yields [].
+ */
+export function parseSearchResponse(text: string): Listing[] {
+  if (typeof text !== "string" || text.length < 2 || text.trimStart()[0] !== "{") return [];
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  const sr =
+    (dig(data, ["cat1", "searchResults"]) as Obj | undefined) ??
+    (dig(data, ["searchResults"]) as Obj | undefined) ??
+    (dig(data, ["props", "pageProps", "searchPageState", "cat1", "searchResults"]) as Obj | undefined);
+  return listingsFromSearchResults(sr);
+}
+
+// Listings from search responses the page itself received (see content/hook.ts). Kept for the current search only.
+const xhrBuf = new Map<string, { listing: Listing; at: number }>();
+const XHR_CARRY_MS = 4000; // a response can land just before the SPA URL change that belongs to it
+
+/** Called with a response body the page already received. Returns how many listings it carried. */
+export function ingestSearchResponse(text: string, now = Date.now()): number {
+  const found = parseSearchResponse(text);
+  for (const l of found) {
+    const prev = xhrBuf.get(l.key);
+    xhrBuf.set(l.key, { listing: prev ? merge(prev.listing, l) : l, at: now });
+  }
+  return found.length;
 }
 
 function detailListing(data: unknown): Listing | undefined {
@@ -309,28 +353,6 @@ function parsePriceHistoryDom(): Obj[] {
   return rows;
 }
 
-function soldFromPage(): OnPageSold[] {
-  const sold: OnPageSold[] = [];
-  const el = document.getElementById("bf-sold");
-  if (el?.textContent) {
-    try {
-      const rows = JSON.parse(el.textContent) as OnPageSold[];
-      if (Array.isArray(rows)) sold.push(...rows);
-    } catch {
-      // ignore
-    }
-  }
-  // Sold cards in a "Recently sold" search carry homeStatus RECENTLY_SOLD plus the sold price.
-  for (const { listing, el: card } of domCards()) {
-    const text = card.textContent ?? "";
-    if (listing.status === "RECENTLY_SOLD" || /^\s*sold\b|sold:?\s*\$|sold\s+\d/i.test(text.slice(0, 200))) {
-      if (listing.listPrice)
-        sold.push({ price: listing.listPrice, lat: listing.lat, lon: listing.lon, address: listing.address });
-    }
-  }
-  return sold;
-}
-
 function merge(a: Listing, b: Listing): Listing {
   return {
     ...a,
@@ -364,8 +386,11 @@ export function readPage(): PageSnapshot {
   if (sig !== accSig) {
     acc.clear();
     accSig = sig;
+    const cutoff = Date.now() - XHR_CARRY_MS;
+    for (const [k, v] of xhrBuf) if (v.at < cutoff) xhrBuf.delete(k);
   }
   if (!isDetail) {
+    for (const { listing } of xhrBuf.values()) acc.set(listing.key, acc.has(listing.key) ? merge(acc.get(listing.key)!, listing) : listing);
     for (const l of json) acc.set(l.key, acc.has(l.key) ? merge(acc.get(l.key)!, l) : l);
     for (const { listing } of dom) {
       const prev = acc.get(listing.key);
@@ -416,10 +441,9 @@ export function readPage(): PageSnapshot {
   return {
     current,
     results,
-    sold: soldFromPage(),
     url: location.href,
     title: document.title,
-    source: { json: json.length, dom: dom.length, fresh },
+    source: { json: json.length, dom: dom.length, fresh, xhr: xhrBuf.size },
   };
 }
 

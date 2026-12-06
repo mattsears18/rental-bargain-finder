@@ -33,6 +33,7 @@ export interface BadgeStats {
   scored: number;
   pending: number;
   nodata: number;
+  provisional: number;
   texts: string[];
   challenge: boolean;
 }
@@ -49,6 +50,7 @@ export async function badgeStats(page: Page): Promise<BadgeStats> {
       scored: scored.length,
       pending: badges.length - scored.length - nodata.length,
       nodata: nodata.length,
+      provisional: badges.filter((b) => (b as HTMLElement).dataset.final === "0").length,
       texts: scored.map((b) => b.textContent ?? ""),
       challenge: !!document.querySelector("#px-captcha, [id*='px-captcha']") || /Press\s*&\s*Hold/i.test(document.body?.textContent ?? ""),
     };
@@ -71,6 +73,8 @@ export async function panelState(panel: Page) {
     pins: document.querySelectorAll(".leaflet-interactive").length,
     resultsStatus: document.getElementById("results-status")?.textContent ?? "",
     progress: document.getElementById("progress-text")?.textContent ?? "",
+    topRows: document.querySelectorAll("#top-rows .trow").length,
+    topSummary: document.getElementById("top-summary")?.textContent ?? "",
     progressHidden: (document.getElementById("progress") as HTMLElement | null)?.hidden ?? true,
   }));
 }

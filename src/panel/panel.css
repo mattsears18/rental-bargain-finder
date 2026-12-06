@@ -105,3 +105,36 @@ dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   .spinner, .ring.pending { animation: none; border-top-color: var(--accent); }
 }
+
+.small { font-size: 12px; }
+.tabs { display: flex; gap: 6px; margin-top: 10px; }
+.tabs button {
+  flex: 1; padding: 6px 8px; font: inherit; font-size: 13px; font-weight: 600;
+  background: transparent; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+}
+.tabs button[aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.count { font-weight: 400; opacity: 0.85; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin: 8px 0; }
+.filters label { display: grid; gap: 2px; font-size: 11px; color: var(--muted); }
+.filters label.check { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink); }
+.filters select, .filters input[type="number"] {
+  font: inherit; font-size: 13px; padding: 3px 6px; width: 110px;
+  background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
+}
+button.link { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; font-size: 12px; text-decoration: underline; }
+button.link.danger { color: var(--bad); }
+.top-rows { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.trow { display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.trow:first-child { border-top: none; }
+.trow .pill { align-self: start; margin-top: 2px; }
+.trow a { font-weight: 600; color: var(--ink); }
+.tmeta { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.treason { font-size: 12px; margin-top: 2px; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+.tag { font-size: 10.5px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.trow.prov { opacity: 0.72; }
+.trow.stale .pill { background: #e8eaed; color: #555; }
+.pill.prov, .ring.prov { border-style: dashed; opacity: 0.8; }
+.danger-zone { margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#top-more { margin-top: 8px; }

@@ -18,7 +18,7 @@ export interface Comp {
   reportType?: ReportType;
   saleType?: string;
   multipleProperties?: boolean;
-  source: "fayette-pva" | "zillow-on-page";
+  source: "fayette-pva";
 }
 
 export interface Listing {
@@ -36,6 +36,8 @@ export interface Listing {
   livingAreaSqft?: number;
   lotAcres?: number;
   propertyClass?: PropertyClass;
+  /** Zillow's homeType (SINGLE_FAMILY, LOT, MULTI_FAMILY, TOWNHOUSE, CONDO, MANUFACTURED, ...). */
+  homeType?: string;
   daysOnMarket?: number;
   originalList?: number;
   priceCuts?: { amount: number; date?: string }[];

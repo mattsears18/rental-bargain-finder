@@ -13,6 +13,7 @@ await esbuild.build({
   entryPoints: {
     background: join(root, "src/background/sw.ts"),
     content: join(root, "src/content/index.ts"),
+    hook: join(root, "src/content/hook.ts"),
     panel: join(root, "src/panel/panel.ts"),
   },
   outdir: out,

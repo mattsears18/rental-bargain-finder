@@ -119,3 +119,75 @@ describe("adapter on real Zillow markup", () => {
     expect(second.source?.fresh).toBe(false);
   });
 });
+
+describe("search responses the page already received (map pan / zoom)", () => {
+  const realList = () => {
+    const html = readFileSync(fx("lexington-search.html"), "utf8");
+    const data = JSON.parse(html.match(/<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s)![1]);
+    return data.props.pageProps.searchPageState.cat1.searchResults.listResults as Record<string, unknown>[];
+  };
+  const mapItem = (i: number, extra: Record<string, unknown> = {}) => ({
+    zpid: String(900000 + i),
+    price: "$250K",
+    latLong: { latitude: 38.0 + i * 0.0001, longitude: -84.5 },
+    detailUrl: `/homedetails/${900000 + i}_zpid/`,
+    statusType: "FOR_SALE",
+    hdpData: { homeInfo: { zpid: 900000 + i, homeType: i % 2 ? "LOT" : "SINGLE_FAMILY", homeStatus: "FOR_SALE" } },
+    ...extra,
+  });
+
+  async function adapterOn(file = "lexington-search.html") {
+    const dom = new JSDOM(readFileSync(fx(file), "utf8"), { url: "https://www.zillow.com/lexington-ky/" });
+    Object.assign(globalThis, { document: dom.window.document, location: dom.window.location });
+    vi.resetModules();
+    return { mod: await import("../../src/content/adapter"), dom };
+  }
+
+  it("reads every listing from real-shaped list results", async () => {
+    const { mod } = await adapterOn();
+    const found = mod.parseSearchResponse(JSON.stringify({ cat1: { searchResults: { listResults: realList() } } }));
+    expect(found).toHaveLength(41);
+    expect(found.every((l) => l.zpid && l.listPrice && l.lat != null)).toBe(true);
+  });
+
+  it("reads hundreds of map results (K/M prices, relative URLs, home types) and de-duplicates against list results", async () => {
+    const { mod } = await adapterOn();
+    const map = Array.from({ length: 480 }, (_, i) => mapItem(i));
+    const body = JSON.stringify({ cat1: { searchResults: { mapResults: map, listResults: [mapItem(3), mapItem(4)] } } });
+    const found = mod.parseSearchResponse(body);
+    expect(found).toHaveLength(480);
+    const byZpid = (z: string) => found.find((l) => l.zpid === z)!;
+    expect(byZpid("900000").listPrice).toBe(250_000);
+    expect(byZpid("900000").url).toBe("https://www.zillow.com/homedetails/900000_zpid/");
+    expect(byZpid("900001").homeType).toBe("LOT");
+    expect(byZpid("900001").propertyClass).toBe("land");
+    expect(mod.parseSearchResponse(JSON.stringify({ cat1: { searchResults: { mapResults: [mapItem(1, { price: "$1.2M" })] } } }))[0].listPrice).toBe(1_200_000);
+  });
+
+  it("returns nothing for a bot-check page, an error or garbage", async () => {
+    const { mod } = await adapterOn();
+    expect(mod.parseSearchResponse("<html><title>Access to this page has been denied</title></html>")).toEqual([]);
+    expect(mod.parseSearchResponse('{"error":"nope"}')).toEqual([]);
+    expect(mod.parseSearchResponse("{not json")).toEqual([]);
+    expect(mod.parseSearchResponse("")).toEqual([]);
+  });
+
+  it("adds captured listings to the current results, and drops them when the search changes", async () => {
+    const { mod, dom } = await adapterOn();
+    const before = mod.readPage();
+    const n = mod.ingestSearchResponse(
+      JSON.stringify({ cat1: { searchResults: { mapResults: Array.from({ length: 120 }, (_, i) => mapItem(i)) } } }),
+      Date.now() - 60_000,
+    );
+    expect(n).toBe(120);
+    const after = mod.readPage();
+    expect(after.results.length).toBe(before.results.length + 120);
+    expect(after.source?.xhr).toBe(120);
+    // A new search (SPA URL change) long after that response: the old map's listings are not carried over
+    // (a response from the last 4 seconds is, because it can land just before the URL change that belongs to it).
+    dom.window.history.pushState({}, "", "/lexington-ky/?searchQueryState=pan2");
+    mod.ingestSearchResponse(JSON.stringify({ cat1: { searchResults: { mapResults: [mapItem(500)] } } }), Date.now() - 60_000);
+    const panned = mod.readPage();
+    expect(panned.results.some((l) => l.zpid === "900001")).toBe(false);
+  });
+});

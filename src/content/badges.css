@@ -22,3 +22,14 @@
 .bf-badge[data-tone="wait"] { background: #e8eaed; border-color: #c5c9ce; color: #3c4043; }
 .bf-badge { display: flex; width: fit-content; box-sizing: border-box; margin: 4px 0 2px; z-index: 2; position: relative; }
 .bf-badge[data-tone="none"] { background: #f1f3f4; border-color: #d0d4d8; color: #5f6368; font-weight: 500; }
+
+/* Provisional score: shown as soon as comps/Zestimate are in, before the land checks finish. */
+.bf-badge[data-final="0"] {
+  opacity: 0.62;
+  border-style: dashed;
+  font-style: italic;
+}
+.bf-badge[data-final="0"]::after {
+  content: " · checking…";
+  font-weight: 400;
+}

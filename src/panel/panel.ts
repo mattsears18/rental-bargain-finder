@@ -1,6 +1,19 @@
 import type { Analysis } from "../background/sw";
 import type { BargainScore, Listing } from "../lib/types";
 import { progressFraction, progressMessage, type ProgressStats } from "./progress";
+import {
+  DEFAULT_FILTERS,
+  SAVED_KEY,
+  STALE_DAYS,
+  TYPE_LABELS,
+  ageLabel,
+  isStale,
+  rankSaved,
+  type Filters,
+  type SavedListing,
+  type SavedMap,
+  type TypeKey,
+} from "../lib/store";
 
 // Leaflet and leaflet.heat are loaded as globals from vendor scripts.
 declare const L: any;
@@ -35,10 +48,11 @@ function render(analysis?: Analysis) {
   const ring = document.getElementById("ring")!;
   const scoring = !s && !analysis.scoreError && analysis.landState !== "done";
   ring.textContent = s ? String(s.score) : "—";
-  ring.className = `ring ${scoring ? "pending" : tone(s?.score)}`;
+  const provisional = !!s && !(analysis.landState === "done" && analysis.slopeState !== "pending");
+  ring.className = `ring ${scoring ? "pending" : `${tone(s?.score)}${provisional ? " prov" : ""}`}`;
   document.getElementById("address")!.textContent = analysis.listing.address ?? "This listing";
   document.getElementById("confidence")!.textContent = s
-    ? `${s.confidence} confidence · ${analysis.compsCount ? `${analysis.compsCount} comps (${analysis.compsPrimary === "fayette-pva" ? "Fayette PVA sales" : "sold homes on this page"})` : "no nearby sale comps · based on Zestimate and area baseline"}`
+    ? `${provisional ? "Provisional · checks running · " : ""}${s.confidence} confidence · ${analysis.compsCount ? `${analysis.compsCount} comps (${analysis.compsPrimary === "fayette-pva" ? "Fayette PVA sales" : "sold homes on this page"})` : "no nearby sale comps · based on Zestimate and area baseline"}`
     : analysis.scoreError ?? "Waiting for a score";
   document.getElementById("reason")!.textContent = s?.reason ?? "";
   const p = s?.parts.expected;
@@ -164,7 +178,7 @@ function renderMap(
       weight: l.key === currentKey ? 3 : 1,
     });
     m.bindPopup(
-      `<strong>${l.address ?? "Listing"}</strong><br>${l.listPrice ? l.listPrice.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }) : ""} ${scoreMap[l.key]?.badge ?? ""}`,
+      `<strong>${l.url ? `<a href="${escapeHtml(l.url)}" target="_blank" rel="noreferrer">${escapeHtml(l.address ?? "Listing")}</a>` : escapeHtml(l.address ?? "Listing")}</strong><br>${l.listPrice ? l.listPrice.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }) : ""} ${escapeHtml(scoreMap[l.key]?.badge ?? "")}`,
     );
     pinLayer.addLayer(m);
   }
@@ -213,7 +227,7 @@ function renderTop(listings: Listing[], scoreMap: ScoreMap, stats?: { total: num
   document.getElementById("top-list")!.innerHTML = ranked
     .map(
       (l) =>
-        `<li><span class="pill ${tone(scoreMap[l.key].score)}">${scoreMap[l.key].score}</span> <a href="${l.url ?? "#"}" target="_blank" rel="noreferrer">${escapeHtml(l.address ?? "Listing")}</a> <span class="muted">${money(l.listPrice)}</span></li>`,
+        `<li><span class="pill ${tone(scoreMap[l.key].score)}${scoreMap[l.key].final === false ? " prov" : ""}">${scoreMap[l.key].score}</span> <a href="${l.url ?? "#"}" target="_blank" rel="noreferrer">${escapeHtml(l.address ?? "Listing")}</a> <span class="muted">${money(l.listPrice)}</span></li>`,
     )
     .join("");
 }
@@ -222,31 +236,201 @@ function escapeHtml(t: string) {
   return t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
 
-type ScoreMap = Record<string, { badge: string; score: number }>;
+type ScoreMap = Record<string, { badge: string; score: number; final?: boolean }>;
+
+// ---------- Top scored view ----------
+
+let view: "page" | "top" = localStorage.getItem("bf-view") === "top" ? "top" : "page";
+let filters: Filters = (() => {
+  try {
+    return { ...DEFAULT_FILTERS, ...(JSON.parse(localStorage.getItem("bf-filters") ?? "{}") as Partial<Filters>) };
+  } catch {
+    return { ...DEFAULT_FILTERS };
+  }
+})();
+let topLimit = 100;
+let savedCache: SavedMap = {};
+
+const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+function setView(next: "page" | "top") {
+  view = next;
+  localStorage.setItem("bf-view", next);
+  void refresh();
+}
+
+function moneyShort(n: number) {
+  return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+}
+
+function gapText(gap: number) {
+  const pct = Math.round(Math.abs(gap) * 100);
+  return pct === 0 ? "at expected price" : gap > 0 ? `${pct}% under expected` : `${pct}% over expected`;
+}
+
+function rowHtml(r: SavedListing, now: number) {
+  const stale = isStale(r, now);
+  const tags = [
+    !r.final ? `<span class="tag" title="Flood, soils, parcel and slope checks have not all finished yet">provisional</span>` : "",
+    stale ? `<span class="tag">stale · ${ageLabel(r, now)}</span>` : "",
+    r.status ? `<span class="tag">${escapeHtml(r.status.replace(/_/g, " ").toLowerCase())}</span>` : "",
+    r.confidence === "low" ? `<span class="tag">low confidence</span>` : "",
+  ].join("");
+  return `<li class="trow${r.final ? "" : " prov"}${stale ? " stale" : ""}" data-key="${escapeHtml(r.key)}">
+    <span class="pill ${tone(r.score)}${r.final ? "" : " prov"}">${r.score}</span>
+    <div>
+      <a href="${escapeHtml(r.url)}" target="_blank" rel="noreferrer">${escapeHtml(r.address ?? "Listing")}</a>
+      <div class="tmeta">${r.county === "fayette" ? "Fayette" : "Madison"} · ${TYPE_LABELS[r.type]} · ${moneyShort(r.price)} · ${gapText(r.gap)}</div>
+      <div class="treason">${escapeHtml(r.reason)}</div>
+      ${tags ? `<div class="tags">${tags}</div>` : ""}
+    </div>
+  </li>`;
+}
+
+function renderTopView() {
+  const now = Date.now();
+  const ranked = rankSaved(savedCache, filters, now);
+  const shown = ranked.rows.slice(0, topLimit);
+  el("top-count").textContent = ranked.total ? `(${ranked.total})` : "";
+  el("top-summary").textContent = ranked.total
+    ? `Showing ${shown.length} of ${ranked.rows.length} matching · ${ranked.total} saved${ranked.hiddenStale ? ` · ${ranked.hiddenStale} stale hidden (not seen in ${STALE_DAYS}+ days)` : ""}`
+    : "Nothing saved yet. Open a Zillow search for Fayette or Madison County and scores will collect here.";
+  el("top-rows").innerHTML = shown.map((r) => rowHtml(r, now)).join("");
+  const more = el<HTMLButtonElement>("top-more");
+  more.hidden = ranked.rows.length <= topLimit;
+  more.textContent = `Show ${Math.min(100, ranked.rows.length - topLimit)} more`;
+
+  // Map of the listings currently shown (top N by score).
+  const mapRows = shown.filter((r) => r.lat != null && r.lon != null);
+  const listings: Listing[] = mapRows.map((r) => ({
+    key: r.key,
+    lat: r.lat,
+    lon: r.lon,
+    address: r.address,
+    listPrice: r.price,
+    url: r.url,
+  }));
+  const scoreMap: ScoreMap = Object.fromEntries(mapRows.map((r) => [r.key, { badge: String(r.score), score: r.score, final: r.final }]));
+  el("map-wrap").hidden = !listings.length;
+  if (listings.length) {
+    renderMap(listings, scoreMap, undefined);
+    el("map-count").textContent = `top ${listings.length} plotted`;
+  }
+}
+
+function syncFilterControls() {
+  el<HTMLSelectElement>("f-county").value = filters.county;
+  el<HTMLSelectElement>("f-type").value = filters.type;
+  el<HTMLInputElement>("f-min").value = filters.minPrice != null ? String(filters.minPrice) : "";
+  el<HTMLInputElement>("f-max").value = filters.maxPrice != null ? String(filters.maxPrice) : "";
+  el<HTMLInputElement>("f-stale").checked = filters.showStale;
+}
+
+function filtersChanged() {
+  topLimit = 100;
+  localStorage.setItem("bf-filters", JSON.stringify(filters));
+  renderTopView();
+}
+
+function initTopView() {
+  const typeSel = el<HTMLSelectElement>("f-type");
+  for (const [k, label] of Object.entries(TYPE_LABELS) as [TypeKey, string][]) typeSel.add(new Option(label, k));
+  syncFilterControls();
+  const num = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? undefined : Number(v));
+  el("f-county").addEventListener("change", (e) => {
+    filters.county = (e.target as HTMLSelectElement).value as Filters["county"];
+    filtersChanged();
+  });
+  typeSel.addEventListener("change", (e) => {
+    filters.type = (e.target as HTMLSelectElement).value as Filters["type"];
+    filtersChanged();
+  });
+  el("f-min").addEventListener("input", (e) => {
+    filters.minPrice = num((e.target as HTMLInputElement).value);
+    filtersChanged();
+  });
+  el("f-max").addEventListener("input", (e) => {
+    filters.maxPrice = num((e.target as HTMLInputElement).value);
+    filtersChanged();
+  });
+  el("f-stale").addEventListener("change", (e) => {
+    filters.showStale = (e.target as HTMLInputElement).checked;
+    filtersChanged();
+  });
+  el("f-reset").addEventListener("click", () => {
+    filters = { ...DEFAULT_FILTERS };
+    syncFilterControls();
+    filtersChanged();
+  });
+  el("top-more").addEventListener("click", () => {
+    topLimit += 100;
+    renderTopView();
+  });
+  // Clearing deletes every saved listing and stored final score, so it takes two clicks.
+  const clear = el<HTMLButtonElement>("clear-saved");
+  let armed: number | undefined;
+  clear.addEventListener("click", async () => {
+    if (armed == null) {
+      clear.textContent = "Click again to delete all saved listings";
+      el("clear-note").textContent = "This cannot be undone.";
+      armed = window.setTimeout(() => {
+        armed = undefined;
+        clear.textContent = "Clear saved listings…";
+        el("clear-note").textContent = "";
+      }, 6000);
+      return;
+    }
+    clearTimeout(armed);
+    armed = undefined;
+    clear.textContent = "Clear saved listings…";
+    await chrome.runtime.sendMessage({ type: "CLEAR_SAVED" }).catch(() => undefined);
+    savedCache = {};
+    el("clear-note").textContent = "Saved listings cleared.";
+    renderTopView();
+  });
+  el("tab-page").addEventListener("click", () => setView("page"));
+  el("tab-top").addEventListener("click", () => setView("top"));
+}
 
 async function refresh() {
-  const stored = await chrome.storage.local.get(["latest", "scores", "snapshot", "stats"]);
+  const stored = await chrome.storage.local.get(["latest", "scores", "snapshot", "stats", SAVED_KEY]);
+  savedCache = (stored[SAVED_KEY] as SavedMap | undefined) ?? {};
+  el("tab-page").setAttribute("aria-selected", String(view === "page"));
+  el("tab-top").setAttribute("aria-selected", String(view === "top"));
   const res = await chrome.runtime.sendMessage({ type: "GET_RESULTS" }).catch(() => undefined);
+  const stats = (res?.stats ?? stored.stats) as ProgressStats | undefined;
   const listings: Listing[] = (res?.results?.length ? res.results : stored.snapshot?.results) ?? [];
   const scoreMap = (res?.scores ?? stored.scores ?? {}) as ScoreMap;
   const currentKey: string | undefined = res?.currentKey ?? stored.snapshot?.current?.key;
   const latest = (currentKey ? (stored.latest as Analysis | undefined) : undefined) ?? undefined;
-  const hasAnything = listings.length > 0 || !!latest;
-  document.getElementById("empty")!.hidden = hasAnything;
-  document.getElementById("map-wrap")!.hidden = !hasAnything;
-  document.getElementById("results")!.hidden = !(listings.length > 1);
-  const stats = (res?.stats ?? stored.stats) as ProgressStats | undefined;
   const settled = listings.length ? listings.filter((l) => scoreMap[l.key] != null).length : undefined;
-  render(latest);
   renderProgress(stats, settled, latest);
+
+  el("top-view").hidden = view !== "top";
+  if (view === "top") {
+    el("empty").hidden = true;
+    el("results").hidden = true;
+    el("main").hidden = true;
+    renderTopView();
+    return;
+  }
+  el("top-count").textContent = Object.keys(savedCache).length ? `(${Object.keys(savedCache).length})` : "";
+  const hasAnything = listings.length > 0 || !!latest;
+  el("empty").hidden = hasAnything;
+  el("map-wrap").hidden = !hasAnything;
+  el("results").hidden = !(listings.length > 1);
+  render(latest);
   renderTop(listings, scoreMap, stats);
   if (hasAnything) renderMap(listings, scoreMap, currentKey);
 }
 
 document.getElementById("heat")?.addEventListener("change", () => void refresh());
 let refreshTimer: number | undefined;
-chrome.storage.onChanged.addListener(() => {
+const WATCHED = new Set(["latest", "scores", "snapshot", "stats", SAVED_KEY]);
+chrome.storage.onChanged.addListener((changes) => {
+  if (!Object.keys(changes).some((k) => WATCHED.has(k))) return; // the land-data cache writes many other keys
   clearTimeout(refreshTimer);
-  refreshTimer = window.setTimeout(() => void refresh(), 300);
+  refreshTimer = window.setTimeout(() => void refresh(), view === "top" ? 1200 : 300);
 });
+initTopView();
 void refresh();
