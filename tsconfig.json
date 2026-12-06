@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "types": ["chrome", "node", "geojson"],
+    "baseUrl": ".",
+    "paths": { "@engine/*": ["../bargain-finder/src/lib/*"] }
+  },
+  "include": ["src", "tests", "scripts"]
+}
