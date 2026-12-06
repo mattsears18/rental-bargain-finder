@@ -1,4 +1,4 @@
-# Bargain Finder 2.0
+# Bargain Finder 2.0.1
 
 Chrome extension (MV3, TypeScript, esbuild) for a real estate investor browsing Zillow. It answers one question about the
 listing you have open: **what is the rent-to-price ratio, and does the deal work?** Personal use only.

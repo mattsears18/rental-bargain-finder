@@ -47,6 +47,15 @@
         </details>
       </section>
 
+      <section class="settings">
+        <details id="settings">
+          <summary>Assumptions</summary>
+          <p class="muted small">Saved in this browser. Defaults are a starting point, not advice. Rent is Zillow's Rent Zestimate (per-unit rents summed for multi-family); if the page has none, the census-tract median rent is used and marked low confidence. A tax figure on the listing beats the fallback rate.</p>
+          <div id="fields" class="fields"></div>
+          <button id="reset" type="button" class="link">Reset to defaults</button>
+        </details>
+      </section>
+
       <section>
         <h2>Deal risks</h2>
         <ul id="risks" class="rows"></ul>
@@ -60,14 +69,6 @@
       </section>
     </main>
 
-    <section class="settings">
-      <details id="settings">
-        <summary>Assumptions</summary>
-        <p class="muted small">Saved in this browser. Defaults are a starting point, not advice. Rent is Zillow's Rent Zestimate (per-unit rents summed for multi-family); if the page has none, the census-tract median rent is used and marked low confidence. A tax figure on the listing beats the fallback rate.</p>
-        <div id="fields" class="fields"></div>
-        <button id="reset" type="button" class="link">Reset to defaults</button>
-      </details>
-    </section>
     <script src="panel.js" type="module"></script>
   </body>
 </html>

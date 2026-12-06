@@ -61,7 +61,7 @@ summary { cursor: pointer; color: var(--muted); font-weight: 600; font-size: 13p
 .rows li.ok .t::before { content: "✓ "; color: var(--good); font-weight: 800; }
 .rows li.muted .t { color: var(--muted); }
 button.link { background: none; border: none; color: var(--good); text-decoration: underline; cursor: pointer; padding: 6px 0; font: inherit; }
-.settings { border-bottom: none; }
+
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 8px 0; }
 .fields label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
 .fields input { font: inherit; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); width: 100%; }

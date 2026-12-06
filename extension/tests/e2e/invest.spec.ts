@@ -103,6 +103,15 @@ test("a listing page shows the investor card (ratio first, flood last, no soil/s
   await expect.poll(async () => panel.locator("#flood").textContent(), { timeout: 90_000 }).toMatch(/Flood: (Zone|no FEMA)/);
   await expect(panel.locator("#risks")).toContainText("Flood zone");
   await expect(panel.locator("#property")).toContainText("Price signals");
+  // Assumptions sit directly under Monthly breakdown, then Deal risks and Price signals.
+  const following = await panel.evaluate(() => {
+    const ids = ["breakdown", "settings", "risks", "signals"];
+    const nodes = ids.map((id) => document.getElementById(id));
+    if (nodes.some((n) => !n)) return false;
+    return nodes.every((n, i) => i === 0 || !!(nodes[i - 1]!.compareDocumentPosition(n!) & Node.DOCUMENT_POSITION_FOLLOWING));
+  });
+  expect(following).toBe(true);
+
   expect((await panel.locator("body").textContent())!).not.toMatch(/septic|soils?\b/i);
   // editable assumptions change the numbers and persist
   const before = (await panel.locator("#stats").textContent())!;
