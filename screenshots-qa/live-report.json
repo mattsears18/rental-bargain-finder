@@ -1,17 +1,21 @@
 {
-  "startedAt": "2026-12-06T02:30:00.997Z",
-  "richmond_detail": {
-    "url": "https://www.zillow.com/homedetails/115-Canterbury-Rd-Richmond-KY-40475/116034431_zpid/",
+  "startedAt": "2026-12-06T14:24:47.139Z",
+  "lexington_detail": {
+    "url": "https://www.zillow.com/homedetails/649-Monticello-Blvd-Lexington-KY-40503/77569246_zpid/",
     "panel": {
-      "ring": "44",
-      "address": "115 Canterbury Rd, Richmond, KY 40475",
-      "confidence": "medium confidence · no nearby sale comps · based on Zestimate and area baseline",
-      "price": "List price$200,000Expected price$208,900Zestimate$199,100Area baseline (ACS, trended)$223,601Gap4.3%Days on Zillow3Septic: very limited soils-15",
-      "land": "Flood zoneX · area of minimal flood hazardSoils / septicvery limited · Robertsville silt loam, 0 to 2 percent slopesSlope1.6% · USGS 3DEP 1 mEPA sites ≤ 0.5 miNone foundRoad frontageYes · Canterbury Spr",
+      "ring": "27",
+      "address": "649 Monticello Blvd, Lexington, KY 40503",
+      "confidence": "medium confidence · 127 comps (Fayette PVA sales)",
+      "price": "List price$325,000Expected price$321,914Comps$345,550 · 120 salesZestimate$315,800Area baseline (ACS, trended)$271,995Gap-1.0%Days on Zillow2Septic: somewhat limited soils-6EPA rcra site 0.15 mi away-15",
+      "land": "Flood zoneX · area of minimal flood hazardSoils / septicsomewhat limited · Bluegrass-Maury silt loams, 0 to 2 percent slopesSlope1.7% · Open-Meteo 90 mEPA sites ≤ 0.5 mircra 0.15 mi; rcra 0.24 mi; rcra 0.25 miRoad frontageYes · Monticello Blvd",
       "landNote": "",
-      "mapCount": "9 plotted · 2 scored",
-      "pins": 9,
-      "resultsStatus": "9 listings in view · 9 scored · land checks done for 9"
+      "mapCount": "1 plotted · 1 scored",
+      "pins": 1,
+      "resultsStatus": "1 listings in view · 1 scored · land checks done for 1",
+      "progress": "",
+      "topRows": 0,
+      "topSummary": "",
+      "progressHidden": true
     }
   }
 }

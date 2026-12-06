@@ -167,6 +167,7 @@ for (const [label, shot] of [
     report[`${label}_detail`] = r;
     const panel = await context.newPage();
     await panel.goto(`chrome-extension://${extensionId}/panel.html`);
+    await panel.click("#tab-page"); // the panel remembers its last tab (the search test left it on "Top scored")
     await expect.poll(async () => (await panelState(panel)).ring, { timeout: 90_000 }).toMatch(/^\d+$/);
     await expect.poll(async () => (await panelState(panel)).land, { timeout: 150_000 }).toMatch(/Flood/);
     await page.waitForTimeout(25_000); // slope runs last
