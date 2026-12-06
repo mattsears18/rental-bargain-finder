@@ -1,0 +1,5 @@
+node_modules/
+tmp/
+packaged/
+*.zip
+.DS_Store
