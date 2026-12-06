@@ -250,7 +250,10 @@ export function scoreListing(input: ScoreInput, now = new Date()): BargainScore 
   const { expected, parts } = blendExpected({ ...input, comps: used }, used);
   if (expected == null || expected <= 0) return { error: "Not enough data to form an expected price" };
   const gap = (expected - input.listPrice) / expected;
-  const base = clamp(50 + 200 * gap, 0, 100);
+  let base = clamp(50 + 200 * gap, 0, 100);
+  // With only the tract-level area baseline (no comps, no Zestimate) the gap says little about one home: keep it near neutral.
+  const baselineOnly = !parts.comps && !parts.zestimate;
+  if (baselineOnly) base = clamp(base, 35, 65);
   const penalties = landPenalties(input);
   const bonuses = sellerBonuses(input);
   const raw =
@@ -278,6 +281,7 @@ export function scoreListing(input: ScoreInput, now = new Date()): BargainScore 
   result.reason = reasonLine(input, result, used);
   const flood = floodPhrase(input);
   const gapBit = result.reason.split(",")[0];
-  result.badge = [String(score), gapBit, flood].filter(Boolean).join(" · ");
+  // "~" marks low confidence (few comps, or only the area baseline).
+  result.badge = [`${confidence === "low" ? "~" : ""}${score}`, baselineOnly ? "area baseline only" : gapBit, flood].filter(Boolean).join(" · ");
   return result;
 }

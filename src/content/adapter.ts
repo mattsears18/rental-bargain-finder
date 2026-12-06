@@ -7,10 +7,14 @@ export interface PageSnapshot {
   sold: OnPageSold[];
   url: string;
   title?: string;
+  /** Where the results came from, for debugging and tests. */
+  source?: { json: number; dom: number; fresh: boolean };
 }
 
+type Obj = Record<string, unknown>;
+
 function money(v: unknown): number | undefined {
-  if (typeof v === "number" && v > 0) return v;
+  if (typeof v === "number" && Number.isFinite(v) && v > 0) return v;
   if (typeof v === "string") {
     const n = Number(v.replace(/[^0-9.]/g, ""));
     return Number.isFinite(n) && n > 0 ? n : undefined;
@@ -27,173 +31,247 @@ function num(v: unknown): number | undefined {
   return undefined;
 }
 
-function fromZillowObj(o: Record<string, unknown>, fallbackKey?: string): Listing | undefined {
-  const zpid = o.zpid != null ? String(o.zpid) : undefined;
-  const lat = num(o.latitude ?? o.lat ?? (o.latLong as { latitude?: number })?.latitude);
-  const lon = num(o.longitude ?? o.lng ?? o.lon ?? (o.latLong as { longitude?: number })?.longitude);
-  const hdp = (o.hdpData as { homeInfo?: Record<string, unknown> } | undefined)?.homeInfo;
+function acresFrom(value: unknown, unit: unknown): number | undefined {
+  const v = num(value);
+  if (v == null || v <= 0) return undefined;
+  return /sq/i.test(String(unit ?? "")) ? v / 43560 : v;
+}
+
+function fmtAddress(street: unknown, city: unknown, state: unknown, zip: unknown): string | undefined {
+  const tail = [state, zip].filter(Boolean).join(" ");
+  return [street, city, tail].filter(Boolean).join(", ") || undefined;
+}
+
+/**
+ * One Zillow property object. Handles the three real shapes:
+ *  - searchPageState listResults items ({zpid, unformattedPrice, latLong, hdpData.homeInfo, ...})
+ *  - the data-hdp-srp-context homeInfo on a card ({zpid, price, latitude, longitude, zestimate, daysOnZillow, priceChange, ...})
+ *  - detail gdpClientCache property ({zpid, price, zestimate, address{}, latitude, resoFacts, priceHistory?, ...})
+ */
+export function fromZillowObj(o: Obj, fallbackKey?: string): Listing | undefined {
+  const hdp = (o.hdpData as { homeInfo?: Obj } | undefined)?.homeInfo ?? undefined;
+  const info: Obj = { ...(hdp ?? {}), ...o };
+  const zpid = info.zpid != null ? String(info.zpid) : undefined;
+  const ll = o.latLong as { latitude?: number; longitude?: number } | undefined;
+  const lat = num(ll?.latitude ?? info.latitude ?? info.lat);
+  const lon = num(ll?.longitude ?? info.longitude ?? info.lng ?? info.lon);
   const price =
-    money(o.unformattedPrice ?? o.price ?? o.unformattedPrice) ??
-    money(hdp?.price) ??
-    money((o.price as { value?: number })?.value);
-  const zestimate = money(o.zestimate ?? hdp?.zestimate);
+    money(o.unformattedPrice) ?? money(info.price) ?? money(info.priceForHDP) ?? money((o.price as Obj | undefined)?.value);
+  const zestimate = money(info.zestimate);
   let address: string | undefined;
-  if (typeof o.address === "string") address = o.address;
-  else if (o.address && typeof o.address === "object") {
-    const a = o.address as Record<string, unknown>;
-    address = [a.streetAddress, a.city, a.state, a.zipcode].filter(Boolean).join(", ") || String(a.address ?? "");
+  let zip: string | undefined;
+  let city: string | undefined;
+  let state: string | undefined;
+  if (typeof o.address === "string") {
+    address = o.address;
+    zip = typeof o.addressZipcode === "string" ? o.addressZipcode : undefined;
+    city = typeof o.addressCity === "string" ? o.addressCity : undefined;
+    state = typeof o.addressState === "string" ? o.addressState : undefined;
+  } else if (o.address && typeof o.address === "object") {
+    const a = o.address as Obj;
+    address = fmtAddress(a.streetAddress, a.city, a.state, a.zipcode);
+    zip = a.zipcode ? String(a.zipcode) : undefined;
+    city = a.city ? String(a.city) : undefined;
+    state = a.state ? String(a.state) : undefined;
+  } else if (info.streetAddress) {
+    address = fmtAddress(info.streetAddress, info.city, info.state, info.zipcode);
+    zip = info.zipcode ? String(info.zipcode) : undefined;
+    city = info.city ? String(info.city) : undefined;
+    state = info.state ? String(info.state) : undefined;
   }
-  const living =
-    num(o.livingArea ?? o.area ?? hdp?.livingArea) ?? undefined;
-  const lotAcres = (() => {
-    const acres = num(o.lotAreaValue ?? hdp?.lotAreaValue);
-    const unit = String(o.lotAreaUnit ?? hdp?.lotAreaUnits ?? o.lotAreaUnits ?? "");
-    if (acres == null) return undefined;
-    if (/sqft|sq\.?\s*ft|square/i.test(unit)) return acres / 43560;
-    return acres;
-  })();
-  const cuts: Listing["priceCuts"] = [];
+  const living = num(info.livingArea ?? info.area ?? info.livingAreaValue);
+  const lotAcres =
+    acresFrom(info.lotAreaValue, info.lotAreaUnit ?? info.lotAreaUnits) ??
+    (num(info.lotSize) ? num(info.lotSize)! / 43560 : undefined);
+  const cuts: NonNullable<Listing["priceCuts"]> = [];
+  // priceChange is signed: negative = a cut (homeInfo and detail property).
+  const pc = num(info.priceChange ?? info.priceReduction);
+  if (pc != null && pc < 0) cuts.push({ amount: Math.abs(pc) });
+  else if (typeof info.priceReduction === "string" && money(info.priceReduction)) cuts.push({ amount: money(info.priceReduction)! });
   const vd = o.variableData as { type?: string; text?: string } | undefined;
-  if (vd?.type === "PRICE_REDUCTION" && vd.text) {
+  if (!cuts.length && vd?.type === "PRICE_REDUCTION" && vd.text) {
     const amt = money(vd.text);
     if (amt) cuts.push({ amount: amt });
   }
-  if ((o.priceReduction || o.priceChange) && money(o.priceReduction ?? o.priceChange))
-    cuts.push({ amount: money(o.priceReduction ?? o.priceChange)! });
+  let originalList: number | undefined;
+  const hist = info.priceHistory;
+  if (Array.isArray(hist)) {
+    const rows = (hist as Obj[])
+      .map((r) => ({ event: String(r.event ?? ""), price: money(r.price), date: String(r.date ?? "") }))
+      .filter((r) => r.price);
+    const chron = [...rows].sort((a, b) => a.date.localeCompare(b.date));
+    const listed = chron.find((r) => /listed for sale/i.test(r.event));
+    if (listed?.price) originalList = listed.price;
+    cuts.length = 0;
+    for (let i = 1; i < chron.length; i++) {
+      if (/price change|price cut|reduc/i.test(chron[i].event) && chron[i].price! < chron[i - 1].price!)
+        cuts.push({ amount: chron[i - 1].price! - chron[i].price!, date: chron[i].date });
+    }
+  }
   const url = typeof o.detailUrl === "string" ? o.detailUrl : typeof o.url === "string" ? o.url : undefined;
-  if (!price && !zpid && lat == null) return undefined;
-  if (!price && !address && lat == null) return undefined;
+  if (!zpid && lat == null && !price) return undefined;
+  if (!price && lat == null) return undefined;
+  const status =
+    typeof info.homeStatus === "string" ? info.homeStatus : typeof o.statusType === "string" ? (o.statusType as string) : undefined;
   return {
     key: zpid ? `zpid:${zpid}` : fallbackKey ?? `loc:${lat},${lon},${address ?? ""}`,
     url,
     zpid,
     address,
-    zip: typeof o.zipcode === "string" ? o.zipcode : undefined,
-    lat: lat ?? (hdp ? num(hdp.latitude) : undefined),
-    lon: lon ?? (hdp ? num(hdp.longitude) : undefined),
+    city,
+    state,
+    zip,
+    lat,
+    lon,
     listPrice: price,
     zestimate,
-    livingAreaSqft: living,
+    livingAreaSqft: living && living > 0 ? living : undefined,
     lotAcres,
-    daysOnMarket: num(o.daysOnZillow ?? o.daysOnMarket ?? hdp?.daysOnZillow),
-    originalList: money(o.originalList ?? o.listPriceOriginal),
+    daysOnMarket: num(info.daysOnZillow ?? info.daysOnMarket),
+    originalList: originalList ?? money(info.originalList ?? info.listPriceOriginal),
     priceCuts: cuts.length ? cuts : undefined,
-    description: typeof o.description === "string" ? o.description : undefined,
-    status: typeof o.homeStatus === "string" ? o.homeStatus : typeof o.statusType === "string" ? o.statusType : undefined,
+    description: typeof info.description === "string" ? info.description : undefined,
+    status,
   };
 }
 
-function walk(node: unknown, acc: Record<string, unknown>[], depth = 0): void {
-  if (depth > 12 || node == null) return;
-  if (Array.isArray(node)) {
-    for (const x of node) walk(x, acc, depth + 1);
-    return;
+// ---------- embedded JSON (__NEXT_DATA__) ----------
+
+function nextData(): unknown {
+  const el = document.getElementById("__NEXT_DATA__");
+  if (!el?.textContent) return undefined;
+  try {
+    return JSON.parse(el.textContent);
+  } catch {
+    return undefined;
   }
-  if (typeof node !== "object") return;
-  const o = node as Record<string, unknown>;
-  if (o.zpid != null && (o.unformattedPrice != null || o.price != null || o.latitude != null || o.latLong != null)) {
-    acc.push(o);
-  }
-  for (const v of Object.values(o)) walk(v, acc, depth + 1);
 }
 
-function listingsFromJson(data: unknown): Listing[] {
-  const objs: Record<string, unknown>[] = [];
-  walk(data, objs);
+function dig(o: unknown, path: string[]): unknown {
+  let cur: unknown = o;
+  for (const k of path) {
+    if (cur && typeof cur === "object") cur = (cur as Obj)[k];
+    else return undefined;
+  }
+  return cur;
+}
+
+function searchListings(data: unknown): Listing[] {
+  const sr = dig(data, ["props", "pageProps", "searchPageState", "cat1", "searchResults"]) as Obj | undefined;
   const out: Listing[] = [];
   const seen = new Set<string>();
-  for (const o of objs) {
-    const listing = fromZillowObj(o);
-    if (!listing) continue;
-    if (seen.has(listing.key)) continue;
-    seen.add(listing.key);
-    out.push(listing);
-  }
-  return out;
-}
-
-function parseScripts(): Listing[] {
-  const out: Listing[] = [];
-  for (const el of document.querySelectorAll("script")) {
-    const id = el.id || "";
-    const type = el.type || "";
-    if (id === "bf-listings" || id === "__NEXT_DATA__" || type === "application/json" || type === "application/ld+json") {
-      try {
-        const data = JSON.parse(el.textContent || "null");
-        if (id === "bf-listings") {
-          const pack = data as { current?: Record<string, unknown>; results?: Record<string, unknown>[] };
-          if (pack.current) {
-            const c = fromZillowObj(pack.current, "current") ?? (pack.current as unknown as Listing);
-            if (c) out.push(c);
-          }
-          for (const r of pack.results ?? []) {
-            const l = fromZillowObj(r) ?? (r as unknown as Listing);
-            if (l?.key) out.push(l);
-          }
-          continue;
-        }
-        out.push(...listingsFromJson(data));
-      } catch {
-        // ignore broken JSON
-      }
-    }
-    // Some Zillow pages put searchPageState in a raw script assignment
-    const text = el.textContent || "";
-    if (text.includes("searchPageState") || text.includes("unformattedPrice")) {
-      const start = text.indexOf("{");
-      const end = text.lastIndexOf("}");
-      if (start >= 0 && end > start && end - start < 5_000_000) {
-        try {
-          out.push(...listingsFromJson(JSON.parse(text.slice(start, end + 1))));
-        } catch {
-          // ignore
-        }
+  if (!sr) return out;
+  for (const name of ["listResults", "mapResults"]) {
+    const arr = sr[name];
+    if (!Array.isArray(arr)) continue;
+    for (const r of arr as Obj[]) {
+      const l = fromZillowObj(r);
+      if (l && !seen.has(l.key)) {
+        seen.add(l.key);
+        out.push(l);
       }
     }
   }
   return out;
 }
 
-function cardsFromDom(): { listing: Listing; el: Element }[] {
-  const sels = [
-    "article[data-test='property-card']",
-    "[data-testid='property-card']",
-    "[data-test='property-card']",
-    "article.property-card",
-    ".list-card",
-    "[data-bf-card]",
-  ];
+function detailListing(data: unknown): Listing | undefined {
+  const raw = dig(data, ["props", "pageProps", "componentProps", "gdpClientCache"]);
+  let cache: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      cache = JSON.parse(raw);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!cache || typeof cache !== "object") return undefined;
+  for (const v of Object.values(cache as Obj)) {
+    const prop = (v as { property?: Obj } | undefined)?.property;
+    if (prop && prop.zpid != null) return fromZillowObj(prop);
+  }
+  return undefined;
+}
+
+// ---------- DOM ----------
+
+function cardNodes(): Element[] {
   const nodes = new Set<Element>();
-  for (const s of sels) document.querySelectorAll(s).forEach((n) => nodes.add(n));
+  document.querySelectorAll("article[data-testid='property-card'], article[id^='zpid_'], [data-test='property-card']").forEach((n) => nodes.add(n));
+  // Test fixtures from earlier phases
+  document.querySelectorAll("[data-bf-card]").forEach((n) => nodes.add(n));
+  return [...nodes];
+}
+
+function cardListing(el: Element): Listing | undefined {
+  const idZpid = el.id?.match(/^zpid_(\d+)$/)?.[1];
+  const href = (el.querySelector("a[href*='_zpid']") as HTMLAnchorElement | null)?.href;
+  const zpid = idZpid ?? href?.match(/(\d+)_zpid/)?.[1];
+  let fromCtx: Listing | undefined;
+  const ctx = el.getAttribute("data-hdp-srp-context");
+  if (ctx) {
+    try {
+      const parsed = JSON.parse(decodeURIComponent(ctx)) as { zpid?: string; homeInfo?: Obj };
+      if (parsed.homeInfo) fromCtx = fromZillowObj({ ...parsed.homeInfo, zpid: parsed.homeInfo.zpid ?? parsed.zpid });
+    } catch {
+      // fall through to text parsing
+    }
+  }
+  const priceText = el.querySelector("[data-testid='property-card-price'], [data-test='property-card-price'], [data-bf-price]")?.textContent;
+  const address = el.querySelector("address, [data-test='property-card-addr'], [data-bf-address]")?.textContent?.trim() ?? undefined;
+  const lat = num(el.getAttribute("data-lat"));
+  const lon = num(el.getAttribute("data-lon"));
+  const base: Listing | undefined =
+    fromCtx ??
+    (zpid || money(priceText)
+      ? {
+          key: zpid ? `zpid:${zpid}` : `dom:${address ?? ""}:${money(priceText) ?? ""}`,
+          zpid,
+          lat,
+          lon,
+        }
+      : undefined);
+  if (!base) return undefined;
+  const merged: Listing = {
+    ...base,
+    url: base.url ?? href,
+    zpid: base.zpid ?? zpid,
+    address: base.address ?? address,
+    listPrice: base.listPrice ?? money(priceText),
+    zestimate: base.zestimate ?? money(el.getAttribute("data-zestimate") ?? el.querySelector("[data-bf-zestimate]")?.textContent),
+  };
+  if (zpid && !fromCtx) merged.key = `zpid:${zpid}`;
+  return merged.listPrice || merged.lat != null ? merged : undefined;
+}
+
+function domCards(): { listing: Listing; el: Element }[] {
   const out: { listing: Listing; el: Element }[] = [];
-  for (const el of nodes) {
-    const lat = num(el.getAttribute("data-lat") ?? el.getAttribute("data-latitude"));
-    const lon = num(el.getAttribute("data-lon") ?? el.getAttribute("data-longitude"));
-    const price = money(
-      el.querySelector("[data-test='property-card-price'], .PropertyCardWrapper__StyledPrice, .list-card-price, [data-bf-price]")
-        ?.textContent,
-    );
-    const address =
-      el.querySelector("[data-test='property-card-addr'], address, .list-card-addr, [data-bf-address]")?.textContent?.trim() ??
-      undefined;
-    const href = (el.querySelector("a[href*='_zpid']") as HTMLAnchorElement | null)?.href;
-    const zpid = href?.match(/(\d+)_zpid/)?.[1];
-    const zestimate = money(el.getAttribute("data-zestimate") ?? el.querySelector("[data-bf-zestimate]")?.textContent);
-    if (!price && !zpid && lat == null) continue;
-    const listing: Listing = {
-      key: zpid ? `zpid:${zpid}` : `dom:${address ?? ""}:${price ?? ""}`,
-      url: href,
-      zpid,
-      address,
-      lat: lat ?? undefined,
-      lon: lon ?? undefined,
-      listPrice: price,
-      zestimate,
-    };
+  for (const el of cardNodes()) {
+    const listing = cardListing(el);
+    if (!listing) continue;
     (el as HTMLElement).dataset.bfKey = listing.key;
     out.push({ listing, el });
   }
   return out;
+}
+
+function parsePriceHistoryDom(): Obj[] {
+  const rows: Obj[] = [];
+  for (const table of [...document.querySelectorAll("table")]) {
+    const head = [...table.querySelectorAll("th")].map((t) => t.textContent?.trim().toLowerCase());
+    if (!(head.includes("date") && head.includes("event") && head.includes("price"))) continue;
+    for (const tr of table.querySelectorAll("tbody tr")) {
+      const cells = [...tr.querySelectorAll("td,th")].map((c) => c.textContent?.trim() ?? "");
+      if (cells.length < 3) continue;
+      const [date, event, priceText] = cells;
+      const m = date.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      const iso = m ? `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : date;
+      const price = money(priceText.split("$").slice(0, 2).join("$"));
+      if (price) rows.push({ date: iso, event, price });
+    }
+    if (rows.length) break;
+  }
+  return rows;
 }
 
 function soldFromPage(): OnPageSold[] {
@@ -207,16 +285,13 @@ function soldFromPage(): OnPageSold[] {
       // ignore
     }
   }
-  // Recently sold cards sometimes include a sold date and price
-  for (const node of document.querySelectorAll("[data-test='recently-sold'], [data-bf-sold], .property-card")) {
-    const status = node.textContent || "";
-    if (!/sold/i.test(status) && !node.hasAttribute("data-bf-sold")) continue;
-    const price = money(node.querySelector("[data-bf-price], .list-card-price, [data-test='property-card-price']")?.textContent);
-    const lat = num(node.getAttribute("data-lat"));
-    const lon = num(node.getAttribute("data-lon"));
-    const address = node.querySelector("[data-bf-address], address")?.textContent?.trim();
-    const date = node.getAttribute("data-sold-date") ?? undefined;
-    if (price) sold.push({ price, lat: lat ?? undefined, lon: lon ?? undefined, address, date });
+  // Sold cards in a "Recently sold" search carry homeStatus RECENTLY_SOLD plus the sold price.
+  for (const { listing, el: card } of domCards()) {
+    const text = card.textContent ?? "";
+    if (listing.status === "RECENTLY_SOLD" || /^\s*sold\b|sold:?\s*\$|sold\s+\d/i.test(text.slice(0, 200))) {
+      if (listing.listPrice)
+        sold.push({ price: listing.listPrice, lat: listing.lat, lon: listing.lon, address: listing.address });
+    }
   }
   return sold;
 }
@@ -226,38 +301,80 @@ function merge(a: Listing, b: Listing): Listing {
     ...a,
     ...Object.fromEntries(Object.entries(b).filter(([, v]) => v != null && v !== "")),
     key: a.key || b.key,
-    priceCuts: a.priceCuts?.length ? a.priceCuts : b.priceCuts,
+    priceCuts: b.priceCuts?.length ? b.priceCuts : a.priceCuts,
   } as Listing;
 }
 
+// Results seen for the current search. Reset when the search URL changes (pan, filter, pagination).
+let accSig = "";
+let jsonSig: string | undefined; // the URL the embedded __NEXT_DATA__ belongs to (the first read of this page load)
+const acc = new Map<string, Listing>();
+
 export function readPage(): PageSnapshot {
-  const fromJson = parseScripts();
-  const fromDom = cardsFromDom();
-  const byKey = new Map<string, Listing>();
-  for (const l of fromJson) byKey.set(l.key, l);
-  for (const { listing } of fromDom) {
-    const prev = byKey.get(listing.key);
-    byKey.set(listing.key, prev ? merge(prev, listing) : listing);
-  }
-  const results = [...byKey.values()].filter((l) => l.listPrice || l.lat != null);
   const path = location.pathname;
-  const isDetail = /\/homedetails\//.test(path) || document.body?.dataset.bfPage === "detail";
+  const isDetail = /\/homedetails\//.test(path);
+  const sig = `${path}${location.search}`;
+  if (jsonSig === undefined) jsonSig = sig;
+  const data = nextData();
+  const dom = domCards();
+  const domKeys = new Set(dom.map((d) => d.listing.key));
+  let json = isDetail ? [] : searchListings(data);
+
+  // The embedded JSON is the first server render. After a pan, filter or page change (an SPA navigation)
+  // it is stale, so trust it only on the URL it was rendered for and while every on-screen card is in it.
+  const jsonKeys = new Set(json.map((l) => l.key));
+  const fresh = sig === jsonSig && (dom.length === 0 ? json.length > 0 : [...domKeys].every((k) => jsonKeys.has(k)));
+  if (!fresh) json = [];
+
+  if (sig !== accSig) {
+    acc.clear();
+    accSig = sig;
+  }
+  if (!isDetail) {
+    for (const l of json) acc.set(l.key, acc.has(l.key) ? merge(acc.get(l.key)!, l) : l);
+    for (const { listing } of dom) {
+      const prev = acc.get(listing.key);
+      acc.set(listing.key, prev ? merge(prev, listing) : listing);
+    }
+  }
+  let results = isDetail ? dom.map((d) => d.listing) : [...acc.values()];
+  results = results.filter((l) => l.listPrice || l.lat != null);
+
   let current: Listing | undefined;
   if (isDetail) {
-    current =
-      results.find((l) => l.url && path.includes(l.zpid ?? "___")) ??
-      results[0] ??
-      fromJson[0];
-    // Detail-page fallbacks
+    current = detailListing(data);
+    const zpidInUrl = path.match(/(\d+)_zpid/)?.[1];
+    if (current && zpidInUrl && current.zpid && current.zpid !== zpidInUrl) current = undefined; // stale after client nav
+    if (!current) {
+      const h1 = document.querySelector("h1")?.textContent?.trim();
+      const price = money(document.querySelector("[data-testid='price']")?.textContent);
+      const zest = (document.body.textContent ?? "").match(/Zestimate[^\d$]{0,30}(\$[\d,]+)/i);
+      if (price || zpidInUrl) {
+        current = {
+          key: zpidInUrl ? `zpid:${zpidInUrl}` : `dom:${h1 ?? path}`,
+          zpid: zpidInUrl,
+          address: h1,
+          listPrice: price,
+          zestimate: zest ? money(zest[1]) : undefined,
+          url: location.href,
+        };
+      }
+    }
     if (current) {
-      if (!current.listPrice)
-        current.listPrice = money(
-          document.querySelector("[data-testid='price'], .hdp__sc-1e2q6z_0, span[data-bf-price]")?.textContent,
-        );
-      if (!current.address)
-        current.address = document.querySelector("h1, [data-bf-address]")?.textContent?.trim();
-      const zest = document.body.innerText.match(/Zestimate[^\d$]{0,20}(\$[\d,]+)/i);
-      if (!current.zestimate && zest) current.zestimate = money(zest[1]);
+      const hist = parsePriceHistoryDom();
+      if (hist.length) {
+        const withHist = fromZillowObj({ zpid: current.zpid ?? "0", price: current.listPrice ?? 1, priceHistory: hist, latitude: current.lat ?? 0 });
+        if (withHist?.priceCuts) current.priceCuts = withHist.priceCuts;
+        if (withHist?.originalList) current.originalList = withHist.originalList;
+      }
+      if (!current.zestimate) {
+        const z = document.querySelector("[data-testid='primary-zestimate'], [data-testid='zestimate-text']")?.textContent;
+        const zm = z && money(z.match(/\$[\d,]+/)?.[0]);
+        if (zm) current.zestimate = zm;
+      }
+      current.url = current.url ?? location.href;
+      // The detail page's own cards (similar homes) are context, but the current listing leads the map.
+      results = [current, ...results.filter((l) => l.key !== current!.key)];
     }
   }
   return {
@@ -266,9 +383,10 @@ export function readPage(): PageSnapshot {
     sold: soldFromPage(),
     url: location.href,
     title: document.title,
+    source: { json: json.length, dom: dom.length, fresh },
   };
 }
 
 export function cardElements(): { key: string; el: Element }[] {
-  return cardsFromDom().map(({ listing, el }) => ({ key: listing.key, el }));
+  return domCards().map(({ listing, el }) => ({ key: listing.key, el }));
 }

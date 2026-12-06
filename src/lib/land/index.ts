@@ -2,17 +2,22 @@ import type { LandCheck } from "../types";
 import { getCensus } from "./census";
 import { getEpaSites } from "./epa";
 import { getFlood } from "./fema";
-import { getRoadFrontage } from "./frontage";
+import { frontageForScore, getFrontage } from "./frontage";
 import { getParcel } from "./parcels";
 import { getSoil } from "./usda";
-import { getSlopePct } from "./usgs";
+import { getSlope, getSlopePct } from "./usgs";
 
-export async function getLandCheck(lat: number, lon: number): Promise<LandCheck> {
+/**
+ * Land checks. Slope is the slow, flaky one (public DEM services), so the service worker passes withSlope:false,
+ * scores with everything else, and fetches slope afterwards at lower priority.
+ */
+export async function getLandCheck(lat: number, lon: number, opts: { withSlope?: boolean } = {}): Promise<LandCheck> {
+  const withSlope = opts.withSlope ?? true;
   const errors: string[] = [];
   const settled = await Promise.allSettled([
     getFlood(lat, lon),
     getSoil(lat, lon),
-    getSlopePct(lat, lon),
+    withSlope ? getSlope(lat, lon) : Promise.resolve(undefined),
     getEpaSites(lat, lon),
     getParcel(lat, lon),
     getCensus(lat, lon),
@@ -26,22 +31,26 @@ export async function getLandCheck(lat: number, lon: number): Promise<LandCheck>
   };
   const flood = val<(Awaited<ReturnType<typeof getFlood>>)>(0);
   const soil = val<(Awaited<ReturnType<typeof getSoil>>)>(1);
-  const slopePct = val<number | undefined>(2);
+  const slope = val<Awaited<ReturnType<typeof getSlope>>>(2);
   const epaSites = val<(Awaited<ReturnType<typeof getEpaSites>>)>(3) ?? [];
   const parcel = val<(Awaited<ReturnType<typeof getParcel>>)>(4);
   const census = val<(Awaited<ReturnType<typeof getCensus>>)>(5);
-  let roadFrontage: boolean | null = null;
-  try {
-    roadFrontage = await getRoadFrontage(lat, lon, parcel);
-  } catch (e) {
-    errors.push(`frontage: ${e instanceof Error ? e.message : String(e)}`);
-  }
+  const frontage = await getFrontage(lat, lon, parcel).catch(() => undefined);
+  const unavailable: string[] = [];
+  if (!flood) unavailable.push("flood zone");
+  if (!soil) unavailable.push("soils");
+  if (withSlope && !slope) unavailable.push("slope");
+  if (!parcel) unavailable.push("parcel");
+  if (!frontage) unavailable.push("road frontage");
   return {
     flood,
     soil,
-    slopePct,
+    slopePct: slope?.pct,
+    slopeSource: slope?.source,
     epaSites,
-    roadFrontage,
+    roadFrontage: frontageForScore(frontage),
+    roadName: frontage?.road,
+    unavailable,
     parcel,
     acsMedian: census?.acsMedian,
     acsYear: census?.acsYear,

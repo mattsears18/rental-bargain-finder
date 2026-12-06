@@ -25,6 +25,9 @@ export async function fetchThrottled(
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     return await fetch(url, { ...init, signal: ctrl.signal });
+  } catch (e) {
+    if (ctrl.signal.aborted) throw new Error(`timed out after ${Math.round(timeoutMs / 1000)}s (${host})`);
+    throw e;
   } finally {
     clearTimeout(timer);
   }

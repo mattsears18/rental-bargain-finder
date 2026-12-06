@@ -62,3 +62,10 @@ dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .error { color: var(--bad); font-size: 13px; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 11px; }
 .empty { padding: 24px 18px; color: var(--muted); }
+.top-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.top-list li { font-size: 13px; }
+.pill { display: inline-block; min-width: 28px; text-align: center; padding: 1px 6px; border-radius: 999px; font-weight: 700; background: #e8eaed; }
+.pill.high { background: #cfead8; color: #143d24; }
+.pill.mid { background: #f6e7c1; color: #5c4308; }
+.pill.low { background: #f6d4d0; color: #6b1d16; }
+#retry { margin-top: 6px; }

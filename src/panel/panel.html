@@ -13,6 +13,13 @@
       <p>Madison and Fayette Counties, KY · personal use</p>
     </header>
     <div id="empty" class="empty">Open a Zillow listing or search in Madison or Fayette County.</div>
+    <div id="results" hidden>
+      <section>
+        <h2>Search results</h2>
+        <p class="muted" id="results-status"></p>
+        <ol id="top-list" class="top-list"></ol>
+      </section>
+    </div>
     <div id="main" hidden>
       <div class="score-row">
         <div id="ring" class="ring">—</div>
@@ -29,12 +36,15 @@
       <section>
         <h2>Land</h2>
         <dl id="land-dl"></dl>
-        <p class="error" id="land-errors"></p>
+        <p class="muted" id="land-note"></p>
+        <button id="retry" type="button" hidden>Retry unavailable checks</button>
       </section>
       <section>
         <h2>Parcel</h2>
         <dl id="parcel-dl"></dl>
       </section>
+    </div>
+    <div id="map-wrap" hidden>
       <section>
         <h2>Map of current results</h2>
         <div class="toolbar">

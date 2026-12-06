@@ -25,13 +25,14 @@
     "https://zillow.com/*",
     "https://hazards.fema.gov/*",
     "https://sdmdataaccess.sc.egov.usda.gov/*",
-    "https://epqs.nationalmap.gov/*",
+    "https://elevation.nationalmap.gov/*",
+    "https://api.open-meteo.com/*",
+    "https://tigerweb.geo.census.gov/*",
     "https://geodata.epa.gov/*",
     "https://geocoding.geo.census.gov/*",
     "https://api.census.gov/*",
     "https://services1.arcgis.com/*",
     "https://arcserver.madisoncountyky.us/*",
-    "https://overpass-api.de/*",
     "https://*.tile.openstreetmap.org/*"
   ],
   "content_scripts": [

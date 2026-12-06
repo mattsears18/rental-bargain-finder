@@ -80,6 +80,10 @@ export interface LandCheck {
   slopePct?: number;
   epaSites?: EpaSite[];
   roadFrontage?: boolean | null;
+  roadName?: string;
+  slopeSource?: string;
+  /** Checks that could not be completed (service down). Shown as a quiet note, never as the main UI. */
+  unavailable?: string[];
   parcel?: ParcelInfo;
   acsMedian?: number;
   acsYear?: number;

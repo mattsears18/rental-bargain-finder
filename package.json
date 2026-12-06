@@ -7,13 +7,17 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "vitest run",
-    "test:e2e": "npm run build && xvfb-run -a npx playwright test",
-    "refresh-sales": "python3 scripts/refresh-fayette-sales.py --download"
+    "test:e2e": "npm run build && xvfb-run -a npx playwright test tests/e2e/real-markup.spec.ts",
+    "refresh-sales": "python3 scripts/refresh-fayette-sales.py --download",
+    "test:live-apis": "vitest run -c vitest.live.config.ts",
+    "test:live": "npm run build && xvfb-run -a npx playwright test tests/e2e/live.spec.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.0",
     "@types/chrome": "^0.0.287",
+    "@types/node": "^26.6.11",
     "esbuild": "^0.25.0",
+    "jsdom": "^31.0.1",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"
   }

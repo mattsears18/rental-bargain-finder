@@ -39,3 +39,13 @@ export const TTL = {
   census: 30 * 24 * 60 * 60 * 1000,
   parcel: 7 * 24 * 60 * 60 * 1000,
 };
+
+/** Forget "service was down" markers so a manual retry actually retries. */
+export async function cacheClearMisses(): Promise<void> {
+  for (const k of [...mem.keys()]) if (k.endsWith(":miss")) mem.delete(k);
+  const st = storage();
+  if (!st) return;
+  const all = await st.get(null);
+  const doomed = Object.keys(all).filter((k) => k.endsWith(":miss"));
+  if (doomed.length) await st.remove(doomed);
+}
