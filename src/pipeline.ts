@@ -49,6 +49,7 @@ export async function runPipeline(o: PipelineOptions): Promise<PipelineResult> {
   // 1. Fetch
   const pull = await pullAll(o.areas, o.transport, o.budget, { mode: o.mode, newDays: o.newDays, pageSize: o.pageSize });
   for (const a of pull.areas) {
+    notes.push(`${a.area.id} circle: ${a.listings.length} listings${a.totalCount != null ? ` (RentCast total ${a.totalCount})` : ""} in ${a.requests} request(s)`);
     if (a.error) notes.push(`Pull problem (${a.area.id}): ${a.error}`);
   }
 
