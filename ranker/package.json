@@ -1,0 +1,22 @@
+{
+  "name": "bargain-ranker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Daily job: pull all active for-sale listings in Fayette + Madison KY from RentCast, score with the Bargain Finder engine, rank.",
+  "scripts": {
+    "run": "tsx src/cli.ts",
+    "run:fixtures": "tsx src/cli.ts --fixtures",
+    "plan": "tsx src/cli.ts plan",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.287",
+    "@types/geojson": "^7946.0.14",
+    "@types/node": "^24.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

@@ -1,0 +1,2583 @@
+[
+ {
+  "id": "3703-Boonesboro-Ave,-Lexington,-KY-40502",
+  "formattedAddress": "3703 Boonesboro Ave, Lexington, KY 40502",
+  "addressLine1": "3703 Boonesboro Ave",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40502",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.026113,
+  "longitude": -84.506289,
+  "propertyType": "Single Family",
+  "bedrooms": 5,
+  "bathrooms": 3,
+  "squareFootage": 2270,
+  "yearBuilt": 2005,
+  "lotSize": 18450,
+  "status": "Active",
+  "price": 437000,
+  "listingType": "Standard",
+  "listedDate": "2026-10-25T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-09-25T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T01:00:00.000Z",
+  "daysOnMarket": 41,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600037",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-25": {
+    "event": "Sale Listing",
+    "price": 437000,
+    "listingType": "Standard",
+    "listedDate": "2026-10-25T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 41
+   }
+  },
+  "hoa": {
+   "fee": 65
+  }
+ },
+ {
+  "id": "4512-Hickory-Hollow-Rd,-Lexington,-KY-40502",
+  "formattedAddress": "4512 Hickory Hollow Rd, Lexington, KY 40502",
+  "addressLine1": "4512 Hickory Hollow Rd",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40502",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.002823,
+  "longitude": -84.507816,
+  "propertyType": "Single Family",
+  "bedrooms": 4,
+  "bathrooms": 1,
+  "squareFootage": 2870,
+  "yearBuilt": 2020,
+  "lotSize": 12500,
+  "status": "Active",
+  "price": 437000,
+  "listingType": "Standard",
+  "listedDate": "2026-11-30T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-31T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T18:00:00.000Z",
+  "daysOnMarket": 5,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600074",
+  "listingAgent": {
+   "name": "Taylor Brandt",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Bluegrass Home Partners",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-30": {
+    "event": "Sale Listing",
+    "price": 437000,
+    "listingType": "Standard",
+    "listedDate": "2026-11-30T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 5
+   }
+  }
+ },
+ {
+  "id": "1776-Maple-Ln,-Lexington,-KY-40502",
+  "formattedAddress": "1776 Maple Ln, Lexington, KY 40502",
+  "addressLine1": "1776 Maple Ln",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40502",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.027932,
+  "longitude": -84.498002,
+  "propertyType": "Land",
+  "lotSize": 174100,
+  "status": "Active",
+  "price": 39000,
+  "listingType": "Standard",
+  "listedDate": "2026-11-19T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-20T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T03:00:00.000Z",
+  "daysOnMarket": 16,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600111",
+  "listingAgent": {
+   "name": "Taylor Brandt",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-19": {
+    "event": "Sale Listing",
+    "price": 39000,
+    "listingType": "Standard",
+    "listedDate": "2026-11-19T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 16
+   }
+  }
+ },
+ {
+  "id": "1941-Walnut-Hill-Ct,-Lexington,-KY-40502",
+  "formattedAddress": "1941 Walnut Hill Ct, Lexington, KY 40502",
+  "addressLine1": "1941 Walnut Hill Ct",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40502",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.035287,
+  "longitude": -84.477482,
+  "propertyType": "Single Family",
+  "bedrooms": 4,
+  "bathrooms": 2,
+  "squareFootage": 1450,
+  "yearBuilt": 1989,
+  "lotSize": 18300,
+  "status": "Active",
+  "price": 230500,
+  "listingType": "New Construction",
+  "listedDate": "2026-10-24T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-09-24T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T11:00:00.000Z",
+  "daysOnMarket": 42,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600148",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-24": {
+    "event": "Sale Listing",
+    "price": 230500,
+    "listingType": "Standard",
+    "listedDate": "2026-10-24T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 42
+   }
+  },
+  "hoa": {
+   "fee": 120
+  }
+ },
+ {
+  "id": "5151-Meadowbrook-Dr,-Lexington,-KY-40509",
+  "formattedAddress": "5151 Meadowbrook Dr, Lexington, KY 40509",
+  "addressLine1": "5151 Meadowbrook Dr",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40509",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.028185,
+  "longitude": -84.41586,
+  "propertyType": "Single Family",
+  "bedrooms": 5,
+  "bathrooms": 3,
+  "squareFootage": 1020,
+  "yearBuilt": 2007,
+  "lotSize": 19800,
+  "status": "Active",
+  "price": 154000,
+  "listingType": "Standard",
+  "listedDate": "2026-10-19T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-09-19T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T09:00:00.000Z",
+  "daysOnMarket": 47,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600185",
+  "listingAgent": {
+   "name": "Taylor Brandt",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-19": {
+    "event": "Sale Listing",
+    "price": 163000,
+    "listingType": "Standard",
+    "listedDate": "2026-10-19T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 47
+   },
+   "2026-11-11": {
+    "event": "Sale Listing",
+    "price": 154000,
+    "listingType": "Standard",
+    "listedDate": "2026-10-19T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 47
+   }
+  },
+  "hoa": {
+   "fee": 65
+  }
+ },
+ {
+  "id": "876-Boonesboro-Ave,-Lexington,-KY-40509",
+  "formattedAddress": "876 Boonesboro Ave, Lexington, KY 40509",
+  "addressLine1": "876 Boonesboro Ave",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40509",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.028921,
+  "longitude": -84.393099,
+  "propertyType": "Land",
+  "lotSize": 208800,
+  "status": "Active",
+  "price": 37500,
+  "listingType": "Foreclosure",
+  "listedDate": "2026-11-17T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-18T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T22:00:00.000Z",
+  "daysOnMarket": 18,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600222",
+  "listingAgent": {
+   "name": "Morgan Reese",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-17": {
+    "event": "Sale Listing",
+    "price": 37500,
+    "listingType": "Standard",
+    "listedDate": "2026-11-17T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 18
+   }
+  }
+ },
+ {
+  "id": "2126-Eastern-Bypass,-Lexington,-KY-40509",
+  "formattedAddress": "2126 Eastern Bypass, Lexington, KY 40509",
+  "addressLine1": "2126 Eastern Bypass",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40509",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 37.990878,
+  "longitude": -84.397491,
+  "propertyType": "Single Family",
+  "bedrooms": 2,
+  "bathrooms": 1.5,
+  "squareFootage": 1160,
+  "yearBuilt": 1971,
+  "lotSize": 28300,
+  "status": "Active",
+  "price": 190000,
+  "listingType": "Standard",
+  "listedDate": "2026-11-12T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-13T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T23:00:00.000Z",
+  "daysOnMarket": 23,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600259",
+  "listingAgent": {
+   "name": "Taylor Brandt",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Bluegrass Home Partners",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-12": {
+    "event": "Sale Listing",
+    "price": 190000,
+    "listingType": "Standard",
+    "listedDate": "2026-11-12T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 23
+   }
+  }
+ },
+ {
+  "id": "2995-Barnes-Mill-Rd,-Lexington,-KY-40509",
+  "formattedAddress": "2995 Barnes Mill Rd, Lexington, KY 40509",
+  "addressLine1": "2995 Barnes Mill Rd",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40509",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.004088,
+  "longitude": -84.409631,
+  "propertyType": "Condo",
+  "bedrooms": 3,
+  "bathrooms": 1.5,
+  "squareFootage": 3350,
+  "yearBuilt": 2021,
+  "lotSize": 20800,
+  "status": "Active",
+  "price": 587000,
+  "listingType": "Standard",
+  "listedDate": "2026-11-16T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-17T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T11:00:00.000Z",
+  "daysOnMarket": 19,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600296",
+  "listingAgent": {
+   "name": "Jordan Keene",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-16": {
+    "event": "Sale Listing",
+    "price": 587000,
+    "listingType": "Standard",
+    "listedDate": "2026-11-16T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 19
+   }
+  }
+ },
+ {
+  "id": "3429-Hickory-Hollow-Rd,-Lexington,-KY-40511",
+  "formattedAddress": "3429 Hickory Hollow Rd, Lexington, KY 40511",
+  "addressLine1": "3429 Hickory Hollow Rd",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40511",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.11396,
+  "longitude": -84.550606,
+  "propertyType": "Single Family",
+  "bedrooms": 4,
+  "bathrooms": 2,
+  "squareFootage": 2430,
+  "yearBuilt": 1997,
+  "lotSize": 10300,
+  "status": "Active",
+  "price": 479500,
+  "listingType": "Standard",
+  "listedDate": "2026-10-16T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-09-16T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T20:00:00.000Z",
+  "daysOnMarket": 50,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600333",
+  "listingAgent": {
+   "name": "Jordan Keene",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-16": {
+    "event": "Sale Listing",
+    "price": 479500,
+    "listingType": "Standard",
+    "listedDate": "2026-10-16T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 50
+   }
+  },
+  "hoa": {
+   "fee": 25
+  }
+ },
+ {
+  "id": "2719-Lakeview-Dr,-Lexington,-KY-40511",
+  "formattedAddress": "2719 Lakeview Dr, Lexington, KY 40511",
+  "addressLine1": "2719 Lakeview Dr",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40511",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.086545,
+  "longitude": -84.531971,
+  "propertyType": "Single Family",
+  "bedrooms": 2,
+  "bathrooms": 1,
+  "squareFootage": 2140,
+  "yearBuilt": 2004,
+  "lotSize": 32550,
+  "status": "Active",
+  "price": 369500,
+  "listingType": "Standard",
+  "listedDate": "2026-11-12T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-13T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T22:00:00.000Z",
+  "daysOnMarket": 23,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600370",
+  "listingAgent": {
+   "name": "Jordan Keene",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Bluegrass Home Partners",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-12": {
+    "event": "Sale Listing",
+    "price": 369500,
+    "listingType": "Standard",
+    "listedDate": "2026-11-12T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 23
+   }
+  }
+ },
+ {
+  "id": "523-Maple-Ln,-Lexington,-KY-40511",
+  "formattedAddress": "523 Maple Ln, Lexington, KY 40511",
+  "addressLine1": "523 Maple Ln",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40511",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.096095,
+  "longitude": -84.523983,
+  "propertyType": "Single Family",
+  "bedrooms": 4,
+  "bathrooms": 2,
+  "squareFootage": 1090,
+  "yearBuilt": 1980,
+  "lotSize": 10550,
+  "status": "Active",
+  "price": 220500,
+  "listingType": "Standard",
+  "listedDate": "2026-11-22T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-23T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T10:00:00.000Z",
+  "daysOnMarket": 13,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600407",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-22": {
+    "event": "Sale Listing",
+    "price": 220500,
+    "listingType": "Standard",
+    "listedDate": "2026-11-22T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 13
+   }
+  }
+ },
+ {
+  "id": "3689-Tates-Creek-Rd,-Lexington,-KY-40515",
+  "formattedAddress": "3689 Tates Creek Rd, Lexington, KY 40515",
+  "addressLine1": "3689 Tates Creek Rd",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40515",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 37.959562,
+  "longitude": -84.440556,
+  "propertyType": "Single Family",
+  "bedrooms": 4,
+  "bathrooms": 3,
+  "squareFootage": 1750,
+  "yearBuilt": 2005,
+  "lotSize": 23650,
+  "status": "Active",
+  "price": 325500,
+  "listingType": "Standard",
+  "listedDate": "2026-11-17T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-18T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T00:00:00.000Z",
+  "daysOnMarket": 18,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600444",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Bluegrass Home Partners",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-17": {
+    "event": "Sale Listing",
+    "price": 325500,
+    "listingType": "Standard",
+    "listedDate": "2026-11-17T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 18
+   }
+  }
+ },
+ {
+  "id": "5044-Meadowbrook-Dr,-Lexington,-KY-40515",
+  "formattedAddress": "5044 Meadowbrook Dr, Lexington, KY 40515",
+  "addressLine1": "5044 Meadowbrook Dr",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40515",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 37.97154,
+  "longitude": -84.444632,
+  "propertyType": "Single Family",
+  "bedrooms": 3,
+  "bathrooms": 2,
+  "squareFootage": 2390,
+  "yearBuilt": 1994,
+  "lotSize": 24350,
+  "status": "Active",
+  "price": 472500,
+  "listingType": "New Construction",
+  "listedDate": "2026-10-28T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-09-28T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T21:00:00.000Z",
+  "daysOnMarket": 38,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600481",
+  "listingAgent": {
+   "name": "Taylor Brandt",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Bluegrass Home Partners",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-28": {
+    "event": "Sale Listing",
+    "price": 472500,
+    "listingType": "Standard",
+    "listedDate": "2026-10-28T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 38
+   }
+  }
+ },
+ {
+  "id": "297-Walnut-Hill-Ct,-Lexington,-KY-40515",
+  "formattedAddress": "297 Walnut Hill Ct, Lexington, KY 40515",
+  "addressLine1": "297 Walnut Hill Ct",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40515",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 37.977816,
+  "longitude": -84.411703,
+  "propertyType": "Single Family",
+  "bedrooms": 5,
+  "bathrooms": 1,
+  "squareFootage": 3290,
+  "yearBuilt": 1986,
+  "lotSize": 21900,
+  "status": "Active",
+  "price": 518000,
+  "listingType": "Standard",
+  "listedDate": "2026-12-03T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-11-03T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T19:00:00.000Z",
+  "daysOnMarket": 2,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600518",
+  "listingAgent": {
+   "name": "Avery Holt",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-12-03": {
+    "event": "Sale Listing",
+    "price": 518000,
+    "listingType": "Standard",
+    "listedDate": "2026-12-03T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 2
+   }
+  },
+  "hoa": {
+   "fee": 40
+  }
+ },
+ {
+  "id": "3012-Cedar-Ridge-Dr,-Lexington,-KY-40505",
+  "formattedAddress": "3012 Cedar Ridge Dr, Lexington, KY 40505",
+  "addressLine1": "3012 Cedar Ridge Dr",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40505",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.054761,
+  "longitude": -84.422342,
+  "propertyType": "Single Family",
+  "bedrooms": 5,
+  "bathrooms": 1,
+  "squareFootage": 3230,
+  "yearBuilt": 1973,
+  "lotSize": 26800,
+  "status": "Active",
+  "price": 468500,
+  "listingType": "Standard",
+  "listedDate": "2026-06-28T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-05-29T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T06:00:00.000Z",
+  "daysOnMarket": 160,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600555",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-06-28": {
+    "event": "Sale Listing",
+    "price": 506500,
+    "listingType": "Standard",
+    "listedDate": "2026-06-28T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 160
+   },
+   "2026-09-15": {
+    "event": "Sale Listing",
+    "price": 468500,
+    "listingType": "Standard",
+    "listedDate": "2026-06-28T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 160
+   }
+  }
+ },
+ {
+  "id": "1313-Eastern-Bypass,-Lexington,-KY-40505",
+  "formattedAddress": "1313 Eastern Bypass, Lexington, KY 40505",
+  "addressLine1": "1313 Eastern Bypass",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40505",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.046099,
+  "longitude": -84.44547,
+  "propertyType": "Condo",
+  "bedrooms": 2,
+  "bathrooms": 1.5,
+  "squareFootage": 2620,
+  "yearBuilt": 2017,
+  "lotSize": 18950,
+  "status": "Active",
+  "price": 347000,
+  "listingType": "Standard",
+  "listedDate": "2026-11-21T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-22T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T20:00:00.000Z",
+  "daysOnMarket": 14,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600592",
+  "listingAgent": {
+   "name": "Taylor Brandt",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-21": {
+    "event": "Sale Listing",
+    "price": 347000,
+    "listingType": "Standard",
+    "listedDate": "2026-11-21T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 14
+   }
+  }
+ },
+ {
+  "id": "422-Walnut-Hill-Ct,-Lexington,-KY-40505",
+  "formattedAddress": "422 Walnut Hill Ct, Lexington, KY 40505",
+  "addressLine1": "422 Walnut Hill Ct",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40505",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.037876,
+  "longitude": -84.423693,
+  "propertyType": "Single Family",
+  "bedrooms": 3,
+  "bathrooms": 3,
+  "squareFootage": 2170,
+  "yearBuilt": 1952,
+  "lotSize": 10250,
+  "status": "Active",
+  "price": 299500,
+  "listingType": "Standard",
+  "listedDate": "2026-10-31T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-01T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T09:00:00.000Z",
+  "daysOnMarket": 35,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600629",
+  "listingAgent": {
+   "name": "Taylor Brandt",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Bluegrass Home Partners",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-31": {
+    "event": "Sale Listing",
+    "price": 299500,
+    "listingType": "Standard",
+    "listedDate": "2026-10-31T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 35
+   }
+  }
+ },
+ {
+  "id": "2210-Maple-Ln,-Richmond,-KY-40475",
+  "formattedAddress": "2210 Maple Ln, Richmond, KY 40475",
+  "addressLine1": "2210 Maple Ln",
+  "addressLine2": null,
+  "city": "Richmond",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40475",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.779298,
+  "longitude": -84.272167,
+  "propertyType": "Condo",
+  "bedrooms": 5,
+  "bathrooms": 1.5,
+  "squareFootage": 920,
+  "yearBuilt": 1970,
+  "lotSize": 14700,
+  "status": "Active",
+  "price": 115500,
+  "listingType": "Standard",
+  "listedDate": "2026-11-11T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-12T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T10:00:00.000Z",
+  "daysOnMarket": 24,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600666",
+  "listingAgent": {
+   "name": "Jordan Keene",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-11": {
+    "event": "Sale Listing",
+    "price": 115500,
+    "listingType": "Standard",
+    "listedDate": "2026-11-11T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 24
+   }
+  }
+ },
+ {
+  "id": "2706-Eastern-Bypass,-Richmond,-KY-40475",
+  "formattedAddress": "2706 Eastern Bypass, Richmond, KY 40475",
+  "addressLine1": "2706 Eastern Bypass",
+  "addressLine2": null,
+  "city": "Richmond",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40475",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.725176,
+  "longitude": -84.325662,
+  "propertyType": "Multi-Family",
+  "bedrooms": 4,
+  "bathrooms": 2,
+  "squareFootage": 900,
+  "yearBuilt": 1952,
+  "lotSize": 26500,
+  "status": "Active",
+  "price": 153000,
+  "listingType": "Standard",
+  "listedDate": "2026-10-16T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-09-16T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T12:00:00.000Z",
+  "daysOnMarket": 50,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600703",
+  "listingAgent": {
+   "name": "Morgan Reese",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-16": {
+    "event": "Sale Listing",
+    "price": 153000,
+    "listingType": "Standard",
+    "listedDate": "2026-10-16T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 50
+   }
+  }
+ },
+ {
+  "id": "5787-Boonesboro-Ave,-Richmond,-KY-40475",
+  "formattedAddress": "5787 Boonesboro Ave, Richmond, KY 40475",
+  "addressLine1": "5787 Boonesboro Ave",
+  "addressLine2": null,
+  "city": "Richmond",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40475",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.780719,
+  "longitude": -84.329963,
+  "propertyType": "Single Family",
+  "bedrooms": 5,
+  "bathrooms": 3,
+  "squareFootage": 1850,
+  "yearBuilt": 1984,
+  "lotSize": 22000,
+  "status": "Active",
+  "price": 248500,
+  "listingType": "Standard",
+  "listedDate": "2026-07-29T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-06-29T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T22:00:00.000Z",
+  "daysOnMarket": 129,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600740",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-07-29": {
+    "event": "Sale Listing",
+    "price": 267000,
+    "listingType": "Standard",
+    "listedDate": "2026-07-29T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 129
+   },
+   "2026-10-01": {
+    "event": "Sale Listing",
+    "price": 248500,
+    "listingType": "Standard",
+    "listedDate": "2026-07-29T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 129
+   }
+  },
+  "hoa": {
+   "fee": 25
+  }
+ },
+ {
+  "id": "3318-Lakeview-Dr,-Richmond,-KY-40475",
+  "formattedAddress": "3318 Lakeview Dr, Richmond, KY 40475",
+  "addressLine1": "3318 Lakeview Dr",
+  "addressLine2": null,
+  "city": "Richmond",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40475",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.76289,
+  "longitude": -84.324676,
+  "propertyType": "Single Family",
+  "bedrooms": 4,
+  "bathrooms": 3,
+  "squareFootage": 2710,
+  "yearBuilt": 1965,
+  "lotSize": 5950,
+  "status": "Active",
+  "price": 371500,
+  "listingType": "Standard",
+  "listedDate": "2026-06-26T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-05-27T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T10:00:00.000Z",
+  "daysOnMarket": 162,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600777",
+  "listingAgent": {
+   "name": "Morgan Reese",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Bluegrass Home Partners",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-06-26": {
+    "event": "Sale Listing",
+    "price": 410500,
+    "listingType": "Standard",
+    "listedDate": "2026-06-26T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 162
+   },
+   "2026-08-18": {
+    "event": "Sale Listing",
+    "price": 389500,
+    "listingType": "Standard",
+    "listedDate": "2026-06-26T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 162
+   },
+   "2026-10-10": {
+    "event": "Sale Listing",
+    "price": 371500,
+    "listingType": "Standard",
+    "listedDate": "2026-06-26T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 162
+   }
+  },
+  "hoa": {
+   "fee": 120
+  }
+ },
+ {
+  "id": "4245-Fox-Run,-Richmond,-KY-40475",
+  "formattedAddress": "4245 Fox Run, Richmond, KY 40475",
+  "addressLine1": "4245 Fox Run",
+  "addressLine2": null,
+  "city": "Richmond",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40475",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.745623,
+  "longitude": -84.322318,
+  "propertyType": "Single Family",
+  "bedrooms": 2,
+  "bathrooms": 1,
+  "squareFootage": 1500,
+  "yearBuilt": 1968,
+  "lotSize": 15600,
+  "status": "Active",
+  "price": 160000,
+  "listingType": "Standard",
+  "listedDate": "2026-11-26T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-27T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T01:00:00.000Z",
+  "daysOnMarket": 9,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600814",
+  "listingAgent": {
+   "name": "Jordan Keene",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-26": {
+    "event": "Sale Listing",
+    "price": 160000,
+    "listingType": "Standard",
+    "listedDate": "2026-11-26T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 9
+   }
+  }
+ },
+ {
+  "id": "3156-Eastern-Bypass,-Richmond,-KY-40475",
+  "formattedAddress": "3156 Eastern Bypass, Richmond, KY 40475",
+  "addressLine1": "3156 Eastern Bypass",
+  "addressLine2": null,
+  "city": "Richmond",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40475",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.766171,
+  "longitude": -84.317187,
+  "propertyType": "Land",
+  "lotSize": 71800,
+  "status": "Active",
+  "price": 35000,
+  "listingType": "Standard",
+  "listedDate": "2026-05-29T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-04-29T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T10:00:00.000Z",
+  "daysOnMarket": 190,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600851",
+  "listingAgent": {
+   "name": "Avery Holt",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-05-29": {
+    "event": "Sale Listing",
+    "price": 38500,
+    "listingType": "Standard",
+    "listedDate": "2026-05-29T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 190
+   },
+   "2026-08-31": {
+    "event": "Sale Listing",
+    "price": 35000,
+    "listingType": "Standard",
+    "listedDate": "2026-05-29T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 190
+   }
+  }
+ },
+ {
+  "id": "3276-Hickory-Hollow-Rd,-Richmond,-KY-40475",
+  "formattedAddress": "3276 Hickory Hollow Rd, Richmond, KY 40475",
+  "addressLine1": "3276 Hickory Hollow Rd",
+  "addressLine2": null,
+  "city": "Richmond",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40475",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.665537,
+  "longitude": -84.288468,
+  "propertyType": "Manufactured",
+  "bedrooms": 2,
+  "bathrooms": 1,
+  "squareFootage": 2060,
+  "yearBuilt": 2010,
+  "lotSize": 26050,
+  "status": "Active",
+  "price": 215000,
+  "listingType": "Standard",
+  "listedDate": "2026-10-18T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-09-18T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T01:00:00.000Z",
+  "daysOnMarket": 48,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600888",
+  "listingAgent": {
+   "name": "Morgan Reese",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Bluegrass Home Partners",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-18": {
+    "event": "Sale Listing",
+    "price": 226000,
+    "listingType": "Standard",
+    "listedDate": "2026-10-18T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 48
+   },
+   "2026-11-10": {
+    "event": "Sale Listing",
+    "price": 215000,
+    "listingType": "Standard",
+    "listedDate": "2026-10-18T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 48
+   }
+  }
+ },
+ {
+  "id": "4279-Maple-Ln,-Richmond,-KY-40475",
+  "formattedAddress": "4279 Maple Ln, Richmond, KY 40475",
+  "addressLine1": "4279 Maple Ln",
+  "addressLine2": null,
+  "city": "Richmond",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40475",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.697104,
+  "longitude": -84.269991,
+  "propertyType": "Single Family",
+  "bedrooms": 3,
+  "bathrooms": 2,
+  "squareFootage": 1770,
+  "yearBuilt": 1986,
+  "lotSize": 34000,
+  "status": "Active",
+  "price": 176000,
+  "listingType": "Standard",
+  "listedDate": "2026-11-07T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-08T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T08:00:00.000Z",
+  "daysOnMarket": 28,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600925",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-07": {
+    "event": "Sale Listing",
+    "price": 176000,
+    "listingType": "Standard",
+    "listedDate": "2026-11-07T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 28
+   }
+  }
+ },
+ {
+  "id": "619-Mason-Headley-Rd,-Richmond,-KY-40475",
+  "formattedAddress": "619 Mason Headley Rd, Richmond, KY 40475",
+  "addressLine1": "619 Mason Headley Rd",
+  "addressLine2": null,
+  "city": "Richmond",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40475",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.699994,
+  "longitude": -84.233298,
+  "propertyType": "Single Family",
+  "bedrooms": 5,
+  "bathrooms": 1.5,
+  "squareFootage": 3400,
+  "yearBuilt": 1976,
+  "lotSize": 14900,
+  "status": "Active",
+  "price": 513500,
+  "listingType": "Standard",
+  "listedDate": "2026-10-27T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-09-27T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T22:00:00.000Z",
+  "daysOnMarket": 39,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600962",
+  "listingAgent": {
+   "name": "Taylor Brandt",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-27": {
+    "event": "Sale Listing",
+    "price": 513500,
+    "listingType": "Standard",
+    "listedDate": "2026-10-27T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 39
+   }
+  },
+  "hoa": {
+   "fee": 25
+  }
+ },
+ {
+  "id": "3556-Clays-Ferry-Rd,-Berea,-KY-40403",
+  "formattedAddress": "3556 Clays Ferry Rd, Berea, KY 40403",
+  "addressLine1": "3556 Clays Ferry Rd",
+  "addressLine2": null,
+  "city": "Berea",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40403",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.596557,
+  "longitude": -84.27778,
+  "propertyType": "Condo",
+  "bedrooms": 4,
+  "bathrooms": 2,
+  "squareFootage": 1300,
+  "yearBuilt": 2016,
+  "lotSize": 14350,
+  "status": "Active",
+  "price": 185500,
+  "listingType": "Standard",
+  "listedDate": "2026-11-03T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-04T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T12:00:00.000Z",
+  "daysOnMarket": 32,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600999",
+  "listingAgent": {
+   "name": "Taylor Brandt",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-03": {
+    "event": "Sale Listing",
+    "price": 185500,
+    "listingType": "Standard",
+    "listedDate": "2026-11-03T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 32
+   }
+  },
+  "hoa": {
+   "fee": 40
+  }
+ },
+ {
+  "id": "859-Tates-Creek-Rd,-Berea,-KY-40403",
+  "formattedAddress": "859 Tates Creek Rd, Berea, KY 40403",
+  "addressLine1": "859 Tates Creek Rd",
+  "addressLine2": null,
+  "city": "Berea",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40403",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.544352,
+  "longitude": -84.326189,
+  "propertyType": "Single Family",
+  "bedrooms": 2,
+  "bathrooms": 3,
+  "squareFootage": 3130,
+  "yearBuilt": 1959,
+  "lotSize": 26550,
+  "status": "Active",
+  "price": 332500,
+  "listingType": "Standard",
+  "listedDate": "2026-10-25T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-09-25T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T20:00:00.000Z",
+  "daysOnMarket": 41,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601036",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Bluegrass Home Partners",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-25": {
+    "event": "Sale Listing",
+    "price": 332500,
+    "listingType": "Standard",
+    "listedDate": "2026-10-25T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 41
+   }
+  }
+ },
+ {
+  "id": "5768-Pine-St,-Berea,-KY-40403",
+  "formattedAddress": "5768 Pine St, Berea, KY 40403",
+  "addressLine1": "5768 Pine St",
+  "addressLine2": null,
+  "city": "Berea",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40403",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.550898,
+  "longitude": -84.276759,
+  "propertyType": "Single Family",
+  "bedrooms": 3,
+  "bathrooms": 1.5,
+  "squareFootage": 3330,
+  "yearBuilt": 2009,
+  "lotSize": 14900,
+  "status": "Active",
+  "price": 487500,
+  "listingType": "Standard",
+  "listedDate": "2026-11-22T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-23T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T13:00:00.000Z",
+  "daysOnMarket": 13,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601073",
+  "listingAgent": {
+   "name": "Avery Holt",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Bluegrass Home Partners",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-22": {
+    "event": "Sale Listing",
+    "price": 487500,
+    "listingType": "Standard",
+    "listedDate": "2026-11-22T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 13
+   }
+  }
+ },
+ {
+  "id": "4655-Meadowbrook-Dr,-Berea,-KY-40403",
+  "formattedAddress": "4655 Meadowbrook Dr, Berea, KY 40403",
+  "addressLine1": "4655 Meadowbrook Dr",
+  "addressLine2": null,
+  "city": "Berea",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40403",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.596955,
+  "longitude": -84.307754,
+  "propertyType": "Single Family",
+  "bedrooms": 2,
+  "bathrooms": 2,
+  "squareFootage": 1900,
+  "yearBuilt": 1996,
+  "lotSize": 32200,
+  "status": "Active",
+  "price": 211500,
+  "listingType": "Standard",
+  "listedDate": "2026-10-20T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-09-20T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T06:00:00.000Z",
+  "daysOnMarket": 46,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601110",
+  "listingAgent": {
+   "name": "Jordan Keene",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-20": {
+    "event": "Sale Listing",
+    "price": 211500,
+    "listingType": "Standard",
+    "listedDate": "2026-10-20T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 46
+   }
+  },
+  "hoa": {
+   "fee": 65
+  }
+ },
+ {
+  "id": "4192-Eastern-Bypass,-Waco,-KY-40385",
+  "formattedAddress": "4192 Eastern Bypass, Waco, KY 40385",
+  "addressLine1": "4192 Eastern Bypass",
+  "addressLine2": null,
+  "city": "Waco",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40385",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.790014,
+  "longitude": -84.163427,
+  "propertyType": "Single Family",
+  "bedrooms": 5,
+  "bathrooms": 2.5,
+  "squareFootage": 1230,
+  "yearBuilt": 1989,
+  "lotSize": 29500,
+  "status": "Active",
+  "price": 129000,
+  "listingType": "Standard",
+  "listedDate": "2026-10-18T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-09-18T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T09:00:00.000Z",
+  "daysOnMarket": 48,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601147",
+  "listingAgent": {
+   "name": "Morgan Reese",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-18": {
+    "event": "Sale Listing",
+    "price": 151000,
+    "listingType": "Standard",
+    "listedDate": "2026-10-18T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 48
+   },
+   "2026-11-02": {
+    "event": "Sale Listing",
+    "price": 141000,
+    "listingType": "Standard",
+    "listedDate": "2026-10-18T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 48
+   },
+   "2026-11-17": {
+    "event": "Sale Listing",
+    "price": 129000,
+    "listingType": "Standard",
+    "listedDate": "2026-10-18T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 48
+   }
+  }
+ },
+ {
+  "id": "4658-Meadowbrook-Dr,-Waco,-KY-40385",
+  "formattedAddress": "4658 Meadowbrook Dr, Waco, KY 40385",
+  "addressLine1": "4658 Meadowbrook Dr",
+  "addressLine2": null,
+  "city": "Waco",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40385",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 37.774958,
+  "longitude": -84.154636,
+  "propertyType": "Single Family",
+  "bedrooms": 2,
+  "bathrooms": 2,
+  "squareFootage": 1150,
+  "yearBuilt": 1972,
+  "lotSize": 20550,
+  "status": "Active",
+  "price": 128500,
+  "listingType": "Standard",
+  "listedDate": "2026-11-14T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-15T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T22:00:00.000Z",
+  "daysOnMarket": 21,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601184",
+  "listingAgent": {
+   "name": "Jordan Keene",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-14": {
+    "event": "Sale Listing",
+    "price": 128500,
+    "listingType": "Standard",
+    "listedDate": "2026-11-14T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 21
+   }
+  }
+ },
+ {
+  "id": "2862-Old-Frankfort-Pike,-Nicholasville,-KY-40356",
+  "formattedAddress": "2862 Old Frankfort Pike, Nicholasville, KY 40356",
+  "addressLine1": "2862 Old Frankfort Pike",
+  "addressLine2": null,
+  "city": "Nicholasville",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40356",
+  "county": "Jessamine",
+  "countyFips": "113",
+  "latitude": 37.881616,
+  "longitude": -84.556146,
+  "propertyType": "Condo",
+  "bedrooms": 3,
+  "bathrooms": 1,
+  "squareFootage": 2300,
+  "yearBuilt": 1983,
+  "lotSize": 17000,
+  "status": "Active",
+  "price": 441000,
+  "listingType": "Standard",
+  "listedDate": "2026-11-08T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-09T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T19:00:00.000Z",
+  "daysOnMarket": 27,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601221",
+  "listingAgent": {
+   "name": "Morgan Reese",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-08": {
+    "event": "Sale Listing",
+    "price": 441000,
+    "listingType": "Standard",
+    "listedDate": "2026-11-08T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 27
+   }
+  }
+ },
+ {
+  "id": "1695-Old-Frankfort-Pike,-Nicholasville,-KY-40356",
+  "formattedAddress": "1695 Old Frankfort Pike, Nicholasville, KY 40356",
+  "addressLine1": "1695 Old Frankfort Pike",
+  "addressLine2": null,
+  "city": "Nicholasville",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40356",
+  "county": "Jessamine",
+  "countyFips": "113",
+  "latitude": 37.870628,
+  "longitude": -84.592335,
+  "propertyType": "Single Family",
+  "bedrooms": 3,
+  "bathrooms": 3,
+  "squareFootage": 1560,
+  "yearBuilt": 2004,
+  "lotSize": 20350,
+  "status": "Active",
+  "price": 263000,
+  "listingType": "Standard",
+  "listedDate": "2026-05-20T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-04-20T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T03:00:00.000Z",
+  "daysOnMarket": 199,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601258",
+  "listingAgent": {
+   "name": "Morgan Reese",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-05-20": {
+    "event": "Sale Listing",
+    "price": 263000,
+    "listingType": "Standard",
+    "listedDate": "2026-05-20T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 199
+   }
+  },
+  "hoa": {
+   "fee": 120
+  }
+ },
+ {
+  "id": "686-Hickory-Hollow-Rd,-Nicholasville,-KY-40356",
+  "formattedAddress": "686 Hickory Hollow Rd, Nicholasville, KY 40356",
+  "addressLine1": "686 Hickory Hollow Rd",
+  "addressLine2": null,
+  "city": "Nicholasville",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40356",
+  "county": "Jessamine",
+  "countyFips": "113",
+  "latitude": 37.87093,
+  "longitude": -84.570587,
+  "propertyType": "Condo",
+  "bedrooms": 5,
+  "bathrooms": 1,
+  "squareFootage": 2230,
+  "yearBuilt": 2004,
+  "lotSize": 20750,
+  "status": "Active",
+  "price": 381000,
+  "listingType": "Standard",
+  "listedDate": "2026-09-30T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-08-31T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T00:00:00.000Z",
+  "daysOnMarket": 66,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601295",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Bluegrass Home Partners",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-09-30": {
+    "event": "Sale Listing",
+    "price": 409000,
+    "listingType": "Standard",
+    "listedDate": "2026-09-30T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 66
+   },
+   "2026-11-01": {
+    "event": "Sale Listing",
+    "price": 381000,
+    "listingType": "Standard",
+    "listedDate": "2026-09-30T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 66
+   }
+  }
+ },
+ {
+  "id": "4650-Clays-Ferry-Rd,-Georgetown,-KY-40324",
+  "formattedAddress": "4650 Clays Ferry Rd, Georgetown, KY 40324",
+  "addressLine1": "4650 Clays Ferry Rd",
+  "addressLine2": null,
+  "city": "Georgetown",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40324",
+  "county": "Scott",
+  "countyFips": "209",
+  "latitude": 38.190082,
+  "longitude": -84.544605,
+  "propertyType": "Single Family",
+  "bedrooms": 4,
+  "bathrooms": 1,
+  "squareFootage": 2620,
+  "yearBuilt": 2019,
+  "lotSize": 14800,
+  "status": "Active",
+  "price": 325000,
+  "listingType": "Foreclosure",
+  "listedDate": "2026-11-22T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-23T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T19:00:00.000Z",
+  "daysOnMarket": 13,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601332",
+  "listingAgent": {
+   "name": "Morgan Reese",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-22": {
+    "event": "Sale Listing",
+    "price": 325000,
+    "listingType": "Standard",
+    "listedDate": "2026-11-22T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 13
+   }
+  }
+ },
+ {
+  "id": "5290-Mason-Headley-Rd,-Georgetown,-KY-40324",
+  "formattedAddress": "5290 Mason Headley Rd, Georgetown, KY 40324",
+  "addressLine1": "5290 Mason Headley Rd",
+  "addressLine2": null,
+  "city": "Georgetown",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40324",
+  "county": "Scott",
+  "countyFips": "209",
+  "latitude": 38.197191,
+  "longitude": -84.540919,
+  "propertyType": "Single Family",
+  "bedrooms": 4,
+  "bathrooms": 1,
+  "squareFootage": 2200,
+  "yearBuilt": 1991,
+  "lotSize": 9000,
+  "status": "Active",
+  "price": 405500,
+  "listingType": "Standard",
+  "listedDate": "2026-11-15T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-16T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T09:00:00.000Z",
+  "daysOnMarket": 20,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601369",
+  "listingAgent": {
+   "name": "Avery Holt",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-15": {
+    "event": "Sale Listing",
+    "price": 405500,
+    "listingType": "Standard",
+    "listedDate": "2026-11-15T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 20
+   }
+  }
+ },
+ {
+  "id": "4134-Barnes-Mill-Rd,-Winchester,-KY-40391",
+  "formattedAddress": "4134 Barnes Mill Rd, Winchester, KY 40391",
+  "addressLine1": "4134 Barnes Mill Rd",
+  "addressLine2": null,
+  "city": "Winchester",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40391",
+  "county": "Clark",
+  "countyFips": "049",
+  "latitude": 38.003319,
+  "longitude": -84.197457,
+  "propertyType": "Single Family",
+  "bedrooms": 4,
+  "bathrooms": 2.5,
+  "squareFootage": 1190,
+  "yearBuilt": 2011,
+  "lotSize": 12750,
+  "status": "Active",
+  "price": 147000,
+  "listingType": "Standard",
+  "listedDate": "2026-08-30T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-07-31T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T13:00:00.000Z",
+  "daysOnMarket": 97,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601406",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-08-30": {
+    "event": "Sale Listing",
+    "price": 158000,
+    "listingType": "Standard",
+    "listedDate": "2026-08-30T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 97
+   },
+   "2026-10-17": {
+    "event": "Sale Listing",
+    "price": 147000,
+    "listingType": "Standard",
+    "listedDate": "2026-08-30T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 97
+   }
+  },
+  "hoa": {
+   "fee": 65
+  }
+ },
+ {
+  "id": "4404-Hickory-Hollow-Rd,-Winchester,-KY-40391",
+  "formattedAddress": "4404 Hickory Hollow Rd, Winchester, KY 40391",
+  "addressLine1": "4404 Hickory Hollow Rd",
+  "addressLine2": null,
+  "city": "Winchester",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40391",
+  "county": "Clark",
+  "countyFips": "049",
+  "latitude": 38.002383,
+  "longitude": -84.16092,
+  "propertyType": "Single Family",
+  "bedrooms": 4,
+  "bathrooms": 3,
+  "squareFootage": 2530,
+  "yearBuilt": 1993,
+  "lotSize": 34400,
+  "status": "Active",
+  "price": 304000,
+  "listingType": "Standard",
+  "listedDate": "2026-09-19T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-08-20T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T10:00:00.000Z",
+  "daysOnMarket": 77,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601443",
+  "listingAgent": {
+   "name": "Jordan Keene",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-09-19": {
+    "event": "Sale Listing",
+    "price": 319500,
+    "listingType": "Standard",
+    "listedDate": "2026-09-19T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 77
+   },
+   "2026-10-27": {
+    "event": "Sale Listing",
+    "price": 304000,
+    "listingType": "Standard",
+    "listedDate": "2026-09-19T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 77
+   }
+  }
+ },
+ {
+  "id": "2277-Cedar-Ridge-Dr,-Paris,-KY-40361",
+  "formattedAddress": "2277 Cedar Ridge Dr, Paris, KY 40361",
+  "addressLine1": "2277 Cedar Ridge Dr",
+  "addressLine2": null,
+  "city": "Paris",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40361",
+  "county": "Bourbon",
+  "countyFips": "017",
+  "latitude": 38.20797,
+  "longitude": -84.235479,
+  "propertyType": "Condo",
+  "bedrooms": 4,
+  "bathrooms": 2,
+  "squareFootage": 2640,
+  "yearBuilt": 1971,
+  "lotSize": 33400,
+  "status": "Active",
+  "price": 260500,
+  "listingType": "Standard",
+  "listedDate": "2026-11-17T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-18T00:00:00.000Z",
+  "lastSeenDate": "2026-12-04T20:00:00.000Z",
+  "daysOnMarket": 18,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601480",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Bluegrass Home Partners",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-17": {
+    "event": "Sale Listing",
+    "price": 260500,
+    "listingType": "Standard",
+    "listedDate": "2026-11-17T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 18
+   }
+  }
+ },
+ {
+  "id": "3220-Tates-Creek-Rd,-Lancaster,-KY-40444",
+  "formattedAddress": "3220 Tates Creek Rd, Lancaster, KY 40444",
+  "addressLine1": "3220 Tates Creek Rd",
+  "addressLine2": null,
+  "city": "Lancaster",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40444",
+  "county": "Garrard",
+  "countyFips": "079",
+  "latitude": 37.643447,
+  "longitude": -84.589909,
+  "propertyType": "Manufactured",
+  "bedrooms": 3,
+  "bathrooms": 3,
+  "squareFootage": 2260,
+  "yearBuilt": 1990,
+  "lotSize": 32450,
+  "status": "Active",
+  "price": 318000,
+  "listingType": "Standard",
+  "listedDate": "2026-11-28T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-10-29T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T08:00:00.000Z",
+  "daysOnMarket": 7,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601517",
+  "listingAgent": {
+   "name": "Jordan Keene",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-11-28": {
+    "event": "Sale Listing",
+    "price": 318000,
+    "listingType": "Standard",
+    "listedDate": "2026-11-28T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 7
+   }
+  }
+ },
+ {
+  "id": "104-Hickory-Hollow-Rd,-Lexington,-KY-40509",
+  "formattedAddress": "104 Hickory Hollow Rd, Lexington, KY 40509",
+  "addressLine1": "104 Hickory Hollow Rd",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40509",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 37.896523,
+  "longitude": -84.395855,
+  "propertyType": "Single Family",
+  "bedrooms": 4,
+  "bathrooms": 3,
+  "squareFootage": 3440,
+  "yearBuilt": 1991,
+  "lotSize": 19200,
+  "status": "Active",
+  "price": 429000,
+  "listingType": "Standard",
+  "listedDate": "2026-06-26T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-05-27T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T06:00:00.000Z",
+  "daysOnMarket": 162,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601554",
+  "listingAgent": {
+   "name": "Avery Holt",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Bluegrass Home Partners",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-06-26": {
+    "event": "Sale Listing",
+    "price": 458500,
+    "listingType": "Standard",
+    "listedDate": "2026-06-26T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 162
+   },
+   "2026-09-14": {
+    "event": "Sale Listing",
+    "price": 429000,
+    "listingType": "Standard",
+    "listedDate": "2026-06-26T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 162
+   }
+  }
+ },
+ {
+  "id": "5789-Maple-Ln,-Lexington,-KY-40509",
+  "formattedAddress": "5789 Maple Ln, Lexington, KY 40509",
+  "addressLine1": "5789 Maple Ln",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40509",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 37.881206,
+  "longitude": -84.388424,
+  "propertyType": "Single Family",
+  "bedrooms": 2,
+  "bathrooms": 1.5,
+  "squareFootage": 1340,
+  "yearBuilt": 1987,
+  "lotSize": 24200,
+  "status": "Active",
+  "price": 206500,
+  "listingType": "Standard",
+  "listedDate": "2026-08-02T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-07-03T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T04:00:00.000Z",
+  "daysOnMarket": 125,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2601591",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Cardinal Row Properties",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-08-02": {
+    "event": "Sale Listing",
+    "price": 206500,
+    "listingType": "Standard",
+    "listedDate": "2026-08-02T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 125
+   }
+  }
+ },
+ {
+  "id": "EDGE-inactive,-Lexington,-KY-40502",
+  "formattedAddress": "1 Inactive Ct, Lexington, KY 40502",
+  "addressLine1": "3703 Boonesboro Ave",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40502",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.026113,
+  "longitude": -84.506289,
+  "propertyType": "Single Family",
+  "bedrooms": 5,
+  "bathrooms": 3,
+  "squareFootage": 2270,
+  "yearBuilt": 2005,
+  "lotSize": 18450,
+  "status": "Inactive",
+  "price": 437000,
+  "listingType": "Standard",
+  "listedDate": "2026-10-25T00:00:00.000Z",
+  "removedDate": "2026-12-02T00:00:00.000Z",
+  "createdDate": "2026-09-25T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T01:00:00.000Z",
+  "daysOnMarket": 41,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600037",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-25": {
+    "event": "Sale Listing",
+    "price": 437000,
+    "listingType": "Standard",
+    "listedDate": "2026-10-25T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 41
+   }
+  },
+  "hoa": {
+   "fee": 65
+  }
+ },
+ {
+  "id": "EDGE-noprice,-Lexington,-KY-40502",
+  "formattedAddress": "2 No Price Ct, Lexington, KY 40502",
+  "addressLine1": "3703 Boonesboro Ave",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40502",
+  "county": "Fayette",
+  "countyFips": "067",
+  "latitude": 38.026113,
+  "longitude": -84.506289,
+  "propertyType": "Single Family",
+  "bedrooms": 5,
+  "bathrooms": 3,
+  "squareFootage": 2270,
+  "yearBuilt": 2005,
+  "lotSize": 18450,
+  "status": "Active",
+  "listingType": "Standard",
+  "listedDate": "2026-10-25T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-09-25T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T01:00:00.000Z",
+  "daysOnMarket": 41,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600037",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-25": {
+    "event": "Sale Listing",
+    "price": 437000,
+    "listingType": "Standard",
+    "listedDate": "2026-10-25T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 41
+   }
+  },
+  "hoa": {
+   "fee": 65
+  }
+ },
+ {
+  "id": "EDGE-nocoords,-Lexington,-KY-40502",
+  "formattedAddress": "3 No Coords Ct, Lexington, KY 40502",
+  "addressLine1": "3703 Boonesboro Ave",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40502",
+  "county": "Fayette",
+  "countyFips": "067",
+  "propertyType": "Single Family",
+  "bedrooms": 5,
+  "bathrooms": 3,
+  "squareFootage": 2270,
+  "yearBuilt": 2005,
+  "lotSize": 18450,
+  "status": "Active",
+  "price": 437000,
+  "listingType": "Standard",
+  "listedDate": "2026-10-25T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-09-25T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T01:00:00.000Z",
+  "daysOnMarket": 41,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600037",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-25": {
+    "event": "Sale Listing",
+    "price": 437000,
+    "listingType": "Standard",
+    "listedDate": "2026-10-25T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 41
+   }
+  },
+  "hoa": {
+   "fee": 65
+  }
+ },
+ {
+  "id": "EDGE-fipsliar,-Lexington,-KY-40502",
+  "formattedAddress": "4 Wrong County Text Ct, Lexington, KY 40502",
+  "addressLine1": "3703 Boonesboro Ave",
+  "addressLine2": null,
+  "city": "Lexington",
+  "state": "KY",
+  "stateFips": "21",
+  "zipCode": "40502",
+  "county": "Madison",
+  "countyFips": "151",
+  "latitude": 38.026113,
+  "longitude": -84.506289,
+  "propertyType": "Single Family",
+  "bedrooms": 5,
+  "bathrooms": 3,
+  "squareFootage": 2270,
+  "yearBuilt": 2005,
+  "lotSize": 18450,
+  "status": "Active",
+  "price": 437000,
+  "listingType": "Standard",
+  "listedDate": "2026-10-25T00:00:00.000Z",
+  "removedDate": null,
+  "createdDate": "2026-09-25T00:00:00.000Z",
+  "lastSeenDate": "2026-12-05T01:00:00.000Z",
+  "daysOnMarket": 41,
+  "mlsName": "Lexington-Fayette MLS (fixture)",
+  "mlsNumber": "2600037",
+  "listingAgent": {
+   "name": "Dana Whitfield",
+   "phone": "5555550100",
+   "email": "agent@example.com",
+   "website": "https://example.com"
+  },
+  "listingOffice": {
+   "name": "Kentucky River Realty",
+   "phone": "5555550101",
+   "email": "office@example.com",
+   "website": "https://example.com"
+  },
+  "history": {
+   "2026-10-25": {
+    "event": "Sale Listing",
+    "price": 437000,
+    "listingType": "Standard",
+    "listedDate": "2026-10-25T00:00:00.000Z",
+    "removedDate": null,
+    "daysOnMarket": 41
+   }
+  },
+  "hoa": {
+   "fee": 65
+  }
+ }
+]
