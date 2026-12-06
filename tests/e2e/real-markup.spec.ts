@@ -32,7 +32,7 @@ for (const [label, url, file] of [
     test.setTimeout(240_000);
     const page = await open(url, file);
     await expect.poll(async () => (await badgeStats(page)).cards, { timeout: 20_000 }).toBeGreaterThanOrEqual(9);
-    await expect.poll(async () => (await badgeStats(page)).pending, { timeout: 150_000 }).toBe(0);
+    await expect.poll(async () => { const b = await badgeStats(page); return b.badges === b.cards && b.pending === 0; }, { timeout: 150_000 }).toBe(true);
     await expect.poll(async () => (await badgeStats(page)).scored, { timeout: 5_000 }).toBeGreaterThanOrEqual(6); // the rest may be "No score" if a public service is down
     const stats = await badgeStats(page);
     console.log(label, JSON.stringify({ cards: stats.cards, scored: stats.scored, nodata: stats.nodata, texts: stats.texts }));
@@ -107,7 +107,7 @@ test("re-renders: badges come back after Zillow wipes them, and after a pan swap
     }
   }, richmond);
   await expect.poll(async () => (await badgeStats(page)).cards, { timeout: 10_000 }).toBe(9);
-  await expect.poll(async () => (await badgeStats(page)).pending, { timeout: 200_000 }).toBe(0);
+  await expect.poll(async () => { const b = await badgeStats(page); return b.badges === b.cards && b.pending === 0; }, { timeout: 200_000 }).toBe(true);
   const st = await badgeStats(page);
   expect(st.badges).toBe(9);
   expect(st.scored).toBeGreaterThanOrEqual(6);
