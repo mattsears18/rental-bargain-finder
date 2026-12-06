@@ -1,22 +1,14 @@
-import { cardElements, ingestSearchResponse, readPage, type PageSnapshot } from "./adapter";
-import { displayBadge, isProvisional, QUICK_TOOLTIP } from "../lib/score-label";
-import { shouldRepublish } from "../lib/work-queue";
+import { cardElements, ingestSearchResponse, readPage } from "./adapter";
 import { paintDetailCard, isDetailPage } from "./card";
+import { ONE_PCT_LABEL, normalizeAssumptions, quickRatio, type InvestAssumptions } from "../lib/invest";
+import { analyzeProperty, type PropertyState } from "../lib/property";
+import type { Listing } from "../lib/types";
 
-type ScoreMap = Record<string, { badge: string; score: number; final?: boolean; investScore?: number; rent?: number; ratioPct?: string; onePct?: string; cashFlow?: number; rentSourceLabel?: string; expected?: number; gap?: number; factors?: string[] }>;
+let assumptions: InvestAssumptions = normalizeAssumptions(undefined);
+let state: PropertyState | undefined;
 
-let scores: ScoreMap = {};
-
-function tone(score?: number): string {
-  if (score == null) return "wait";
-  if (score < 0) return "none";
-  if (score >= 70) return "high";
-  if (score >= 40) return "mid";
-  return "low";
-}
-
+/** Rent-ratio pill on a search card, from data already on the page (price + rent Zestimate). No network, no land checks. */
 function mountPoint(el: Element): { parent: Element; before: Node | null } {
-  // Real Zillow cards: put the badge right under the price row inside the card body.
   const wrapper = el.querySelector("[data-c11n-component='PropertyCard.DataWrapper']");
   const firstArea = wrapper?.firstElementChild;
   if (wrapper && firstArea) return { parent: wrapper, before: firstArea.nextSibling };
@@ -25,83 +17,96 @@ function mountPoint(el: Element): { parent: Element; before: Node | null } {
   return { parent: el, before: null };
 }
 
-function paint() {
+function paintPills(results: Listing[]) {
+  const byKey = new Map(results.map((l) => [l.key, l]));
   for (const { key, el } of cardElements()) {
-    const hit = scores[key];
-    let badge = el.querySelector(":scope .bf-badge") as HTMLElement | null;
-    if (!badge) {
-      badge = document.createElement("div");
-      badge.className = "bf-badge";
-      badge.setAttribute("data-bf-badge", "1");
-      badge.dataset.bfFor = key;
+    const q = quickRatio(byKey.get(key) ?? {});
+    let pill = el.querySelector(":scope .bf-pill") as HTMLElement | null;
+    if (!q) {
+      pill?.remove();
+      continue;
+    }
+    if (!pill) {
+      pill = document.createElement("div");
+      pill.className = "bf-pill";
+      pill.setAttribute("data-bf-pill", "1");
       const { parent, before } = mountPoint(el);
-      parent.insertBefore(badge, before);
+      parent.insertBefore(pill, before);
     }
-    if (hit) {
-      const text = displayBadge(hit);
-      if (badge.textContent !== text) badge.textContent = text;
-      badge.dataset.tone = isProvisional(hit) ? "wait" : tone(hit.score);
-      badge.dataset.state = hit.score < 0 ? "nodata" : "scored";
-      // Quick/provisional until land and slope checks finish: hollow "~N Quick" badge (see badges.css).
-      badge.dataset.final = isProvisional(hit) ? "0" : "1";
-      badge.title = isProvisional(hit) ? QUICK_TOOLTIP : "";
-    } else if (!badge.textContent) {
-      badge.textContent = "Scoring…";
-      badge.dataset.tone = "wait";
-      badge.dataset.state = "pending";
-    }
-  }
-  if (isDetailPage()) {
-    const current = readPage().current?.key;
-    paintDetailCard(current ? scores[current] : undefined);
-  } else {
-    paintDetailCard(undefined);
+    const text = q.onePct === "pass" ? `${q.ratioPct} ✓` : q.ratioPct;
+    if (pill.textContent !== text) pill.textContent = text;
+    pill.dataset.tone = q.onePct;
+    pill.dataset.key = key;
+    const title = `Rent ≈ $${q.rent.toLocaleString("en-US")}/mo · ${ONE_PCT_LABEL[q.onePct]} (Zillow Rent Zestimate ÷ list price)`;
+    if (pill.title !== title) pill.title = title;
   }
 }
 
-async function publish(snap: PageSnapshot) {
-  try {
-    await chrome.runtime.sendMessage({ type: "PAGE_SNAPSHOT", snapshot: snap });
-  } catch {
-    // Extension reloaded; the next tick retries.
+function paintCard(current: Listing | undefined) {
+  if (!isDetailPage() || !current) {
+    paintDetailCard(undefined);
+    return;
   }
+  const s: PropertyState =
+    state && state.listing.key === current.key
+      ? { ...state, listing: { ...state.listing, ...current } }
+      : { listing: current, landState: "pending", slopeState: "pending", updatedAt: 0 };
+  paintDetailCard(analyzeProperty(s, assumptions));
 }
 
 let lastSig = "";
 let lastPublish = 0;
-function tick() {
-  const snap = readPage();
-  const keys = snap.results.map((r) => r.key).join(",");
-  const sig = `${location.href}|${snap.results.length}|${snap.current?.key ?? ""}|${keys.length}`;
-  const pending = document.querySelector(".bf-badge[data-state='pending']") != null;
-  const provisional = document.querySelector(".bf-badge[data-final='0']") != null;
-  const now = Date.now();
-  // Re-publish when the page changed, or every 15 s while any badge is still waiting *or still Quick*.
-  // (A quick score sets data-state=scored, so only watching "pending" left the SW asleep and the queue stalled.)
-  if (shouldRepublish({ sig, lastSig, pending, provisional, now, lastPublish })) {
-    lastSig = sig;
-    lastPublish = now;
-    void publish(snap);
-  }
-  paint();
+function publish(listing: Listing | null) {
+  lastPublish = Date.now();
+  chrome.runtime
+    .sendMessage({ type: "CURRENT", listing })
+    .then((r: { state?: PropertyState } | undefined) => {
+      if (r?.state && listing && r.state.listing.key === listing.key) {
+        state = r.state;
+        schedule();
+      }
+    })
+    .catch(() => undefined); // extension reloaded; the next tick retries
 }
 
-// Search responses the page itself received (copied by hook.ts in the page world): the full set behind a map pan or zoom.
+function tick() {
+  const snap = readPage();
+  paintPills(snap.results);
+  const detail = isDetailPage();
+  const current = detail ? snap.current : undefined;
+  const sig = current ? [current.key, current.listPrice, current.rentZestimate, current.lat, current.lon, current.taxAnnual, current.units].join("|") : "";
+  const incomplete = !!current && (!state || state.listing.key !== current.key || state.landState !== "done" || state.slopeState !== "done");
+  const now = Date.now();
+  // Tell the worker when the open property changes, and re-ask every 10 s while its lookups are unfinished (a sleeping
+  // worker forgets them).
+  if (sig !== lastSig || (incomplete && now - lastPublish > 10_000)) {
+    lastSig = sig;
+    publish(current ?? null);
+  }
+  paintCard(current);
+}
+
+// Search responses the page itself received (copied by hook.ts in the page world): the data behind a modal or a map pan.
 window.addEventListener("message", (ev: MessageEvent) => {
   if (ev.source !== window || ev.origin !== window.location.origin) return;
   const text = (ev.data as Record<string, unknown> | null)?.["bargain-finder:search-response"];
-  if (typeof text !== "string") return;
-  if (ingestSearchResponse(text) > 0) schedule();
+  if (typeof text === "string" && ingestSearchResponse(text) > 0) schedule();
 });
 
 chrome.runtime.onMessage.addListener((msg) => {
-  if (msg?.type === "SCORES" && msg.scores) {
-    scores = msg.scores as ScoreMap;
-    paint();
+  if (msg?.type === "STATE" && msg.state) {
+    state = msg.state as PropertyState;
+    schedule();
+  }
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.investSettings) {
+    assumptions = normalizeAssumptions(changes.investSettings.newValue);
+    schedule();
   }
 });
 
-// Debounced observer: Zillow re-renders cards on scroll, pagination and map pan, and can drop our badge node.
+// Debounced observer: Zillow re-renders on scroll, navigation and modal open, and can drop our nodes.
 let timer: number | undefined;
 function schedule() {
   if (timer != null) return;
@@ -111,13 +116,10 @@ function schedule() {
   }, 250);
 }
 
-chrome.runtime
-  .sendMessage({ type: "GET_LATEST" })
-  .then((r: { scores?: ScoreMap } | undefined) => {
-    if (r?.scores) scores = r.scores;
-  })
+chrome.storage.local
+  .get("investSettings")
+  .then((r) => (assumptions = normalizeAssumptions(r.investSettings)))
   .catch(() => undefined)
   .finally(() => tick());
-const mo = new MutationObserver(schedule);
-mo.observe(document.documentElement, { childList: true, subtree: true });
+new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
 setInterval(tick, 2000);

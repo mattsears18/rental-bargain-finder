@@ -37,8 +37,6 @@ await copy(join(root, "src/panel/panel.html"), join(out, "panel.html"));
 await copy(join(root, "src/panel/panel.css"), join(out, "panel.css"));
 await copy(join(root, "src/content/badges.css"), join(out, "badges.css"));
 await copy(join(root, "src/icons"), join(out, "icons"));
-await copy(join(root, "src/vendor/leaflet"), join(out, "vendor/leaflet"));
-await copy(join(root, "src/data"), join(out, "data"));
 console.log("built", out);
 const zip = join(root, "bargain-finder.zip");
 const { default: { execFileSync } } = await import("node:child_process");

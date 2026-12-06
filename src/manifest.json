@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Bargain Finder",
-  "version": "1.3.0",
-  "description": "Scores Zillow listings in Madison and Fayette Counties, KY using official Fayette sales, county parcels, and public land-data APIs. Personal use only.",
+  "version": "2.0.0",
+  "description": "Rent-to-price ratio, 1% rule, cash flow and flood zone for the Zillow listing you have open, plus a rent-ratio pill on search cards. Personal use only.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -26,24 +26,17 @@
   },
   "permissions": [
     "storage",
-    "alarms",
-    "sidePanel",
-    "unlimitedStorage"
+    "sidePanel"
   ],
   "host_permissions": [
     "https://www.zillow.com/*",
     "https://zillow.com/*",
     "https://hazards.fema.gov/*",
-    "https://sdmdataaccess.sc.egov.usda.gov/*",
     "https://elevation.nationalmap.gov/*",
     "https://api.open-meteo.com/*",
-    "https://tigerweb.geo.census.gov/*",
     "https://geodata.epa.gov/*",
     "https://geocoding.geo.census.gov/*",
-    "https://api.census.gov/*",
-    "https://services1.arcgis.com/*",
-    "https://arcserver.madisoncountyky.us/*",
-    "https://*.tile.openstreetmap.org/*"
+    "https://api.census.gov/*"
   ],
   "content_scripts": [
     {

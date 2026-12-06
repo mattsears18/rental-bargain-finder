@@ -120,6 +120,25 @@ describe("adapter on real Zillow markup", () => {
   });
 });
 
+describe("listing modal opened over a search", () => {
+  it("takes lat/lon, rent Zestimate and price from the search data seen earlier when the page itself has no detail JSON", async () => {
+    const dom = new JSDOM(readFileSync(fx("lexington-search.html"), "utf8"), { url: "https://www.zillow.com/lexington-ky/" });
+    Object.assign(globalThis, { document: dom.window.document, location: dom.window.location });
+    vi.resetModules();
+    const { readPage } = await import("../../src/content/adapter");
+    const search = readPage();
+    const withRent = search.results.find((l) => l.rentZestimate && l.lat != null && l.listPrice)!;
+    expect(withRent).toBeDefined();
+    // Zillow opens the modal by changing the URL to the listing's homedetails page; the JSON in the page is still the search's.
+    dom.reconfigure({ url: `https://www.zillow.com/homedetails/x-Lexington-KY/${withRent.zpid}_zpid/` });
+    const modal = readPage();
+    expect(modal.current?.zpid).toBe(withRent.zpid);
+    expect(modal.current?.lat).toBe(withRent.lat);
+    expect(modal.current?.rentZestimate).toBe(withRent.rentZestimate);
+    expect(modal.current?.listPrice).toBe(withRent.listPrice);
+  });
+});
+
 describe("search responses the page already received (map pan / zoom)", () => {
   const realList = () => {
     const html = readFileSync(fx("lexington-search.html"), "utf8");
@@ -160,7 +179,6 @@ describe("search responses the page already received (map pan / zoom)", () => {
     expect(byZpid("900000").listPrice).toBe(250_000);
     expect(byZpid("900000").url).toBe("https://www.zillow.com/homedetails/900000_zpid/");
     expect(byZpid("900001").homeType).toBe("LOT");
-    expect(byZpid("900001").propertyClass).toBe("land");
     expect(mod.parseSearchResponse(JSON.stringify({ cat1: { searchResults: { mapResults: [mapItem(1, { price: "$1.2M" })] } } }))[0].listPrice).toBe(1_200_000);
   });
 

@@ -6,7 +6,8 @@ import {
   onePctBand,
   resolveRent,
   scoreInvest,
-  investSortValue,
+  gradeFor,
+  quickRatio,
 } from "../../src/lib/invest";
 
 describe("1% rule and ratio display", () => {
@@ -61,12 +62,12 @@ describe("cash flow and investment score", () => {
     expect(r.insuranceMonthly).toBeCloseTo((price * 0.005) / 12, 6);
     expect(r.vacancyMonthly).toBeCloseTo(160, 6);
     expect(r.managementMonthly).toBeCloseTo(160, 6);
-    expect(r.maintenanceMonthly).toBeCloseTo(100, 6);
+    expect(r.maintenanceMonthly).toBeCloseTo(200, 6); // 10% maintenance + capex
     const debt = monthlyDebt(price * 0.75, 0.07, 30);
     expect(r.debtMonthly).toBeCloseTo(debt, 6);
-    expect(r.cashFlow).toBeCloseTo(rent - 150 - (price * 0.005) / 12 - 160 - 160 - 100 - debt, 4);
-    expect(r.investScore).toBeGreaterThanOrEqual(60);
-    expect(r.investScore).toBeLessThanOrEqual(95); // 70 from the 1% ratio, plus cash-flow adjustment
+    expect(r.cashFlow).toBeCloseTo(rent - 150 - (price * 0.005) / 12 - 160 - 160 - 200 - debt, 4);
+    expect(r.investScore).toBeGreaterThanOrEqual(45);
+    expect(r.investScore).toBeLessThanOrEqual(95); // 70 from the 1% ratio, plus a cash-flow adjustment
   });
 
   it("uses the KY 0.9% tax fallback and propertyTaxRate percentages (0.84 = 0.84%)", () => {
@@ -84,24 +85,73 @@ describe("cash flow and investment score", () => {
     expect(hi.investScore).toBeGreaterThan(lo.investScore);
     expect(scoreInvest({ listPrice: 200_000 })).toBeUndefined();
   });
+});
 
-  it("sorts listings without a rent estimate last", () => {
-    const rows = [
-      { score: 90, rentRatio: undefined, investScore: undefined, cashFlow: undefined },
-      { score: 40, rentRatio: 0.0112, investScore: 80, cashFlow: 100 },
-      { score: 70, rentRatio: 0.006, investScore: 30, cashFlow: -200 },
-    ];
-    const order = (sort: "rentRatio" | "invest" | "cashFlow") =>
-      [...rows].sort((a, b) => {
-        const av = investSortValue(sort, a);
-        const bv = investSortValue(sort, b);
-        if (av == null && bv == null) return 0;
-        if (av == null) return 1;
-        if (bv == null) return -1;
-        return bv - av;
-      });
-    expect(order("rentRatio").map((r) => r.score)).toEqual([40, 70, 90]);
-    expect(order("invest").map((r) => r.score)).toEqual([40, 70, 90]);
-    expect(order("cashFlow").map((r) => r.score)).toEqual([40, 70, 90]);
+describe("investor stats", () => {
+  const price = 200_000;
+  const r = scoreInvest({ listPrice: price, rentZestimate: 2000, taxAnnual: 1800, livingAreaSqft: 1600 })!;
+
+  it("computes cash needed, cash-on-cash, cap rate, GRM and price per sqft", () => {
+    expect(r.downPayment).toBeCloseTo(50_000, 6);
+    expect(r.closingCosts).toBeCloseTo(6_000, 6);
+    expect(r.cashNeeded).toBeCloseTo(56_000, 6);
+    expect(r.cashOnCash).toBeCloseTo((r.cashFlow * 12) / 56_000, 6);
+    // NOI = (rent - tax - insurance - vacancy - mgmt - maintenance) * 12, before debt
+    const noi = (2000 - 150 - (price * 0.005) / 12 - 160 - 160 - 200) * 12;
+    expect(r.noiAnnual).toBeCloseTo(noi, 4);
+    expect(r.capRate).toBeCloseTo(noi / price, 6);
+    expect(r.grm).toBeCloseTo(200_000 / 24_000, 6);
+    expect(r.pricePerSqft).toBeCloseTo(125, 6);
+    expect(r.pricePerUnit).toBeUndefined();
+  });
+
+  it("price per unit appears only for multi-unit properties", () => {
+    const m = scoreInvest({ listPrice: 400_000, unitRents: [1500, 1400], units: 2 })!;
+    expect(m.pricePerUnit).toBe(200_000);
+    expect(m.rent).toBe(2900);
+  });
+
+  it("max offer for 1% is rent / 0.01, and max offer for a target cash flow actually yields that cash flow", () => {
+    expect(r.maxOffer1Pct).toBe(200_000);
+    const target = 200;
+    const at = scoreInvest({ listPrice: r.maxOfferTargetCf!, rentZestimate: 2000, taxAnnual: 1800, assumptions: { targetCashFlow: target } })!;
+    expect(at.cashFlow).toBeGreaterThan(target - 1);
+    expect(at.cashFlow).toBeLessThan(target + 2);
+    expect(r.maxOfferTargetCf!).toBeGreaterThan(price); // this deal clears $200/mo with room to spare
+    // A different target changes the answer
+    const hard = scoreInvest({ listPrice: price, rentZestimate: 2000, taxAnnual: 1800, assumptions: { targetCashFlow: 600 } })!;
+    expect(hard.maxOfferTargetCf!).toBeLessThan(r.maxOfferTargetCf!);
+  });
+
+  it("with no tax on the listing, tax scales with the offer price in the solve", () => {
+    const x = scoreInvest({ listPrice: 150_000, rentZestimate: 1700 })!; // KY 0.9% fallback is proportional
+    const at = scoreInvest({ listPrice: x.maxOfferTargetCf!, rentZestimate: 1700 })!;
+    expect(at.cashFlow).toBeGreaterThan(199);
+    expect(at.cashFlow).toBeLessThan(202);
+  });
+
+  it("returns no max offer when no price reaches the target", () => {
+    const poor = scoreInvest({ listPrice: 300_000, rentZestimate: 150 })!; // 74% of $150 is under the $200 target at any price
+    expect(poor.maxOfferTargetCf).toBeUndefined();
+  });
+
+  it("grades A-F from rent ratio and cash flow", () => {
+    expect(gradeFor(95)).toBe("A");
+    expect(gradeFor(75)).toBe("B");
+    expect(gradeFor(60)).toBe("C");
+    expect(gradeFor(45)).toBe("D");
+    expect(gradeFor(10)).toBe("F");
+    const great = scoreInvest({ listPrice: 100_000, rentZestimate: 1400 })!;
+    const weak = scoreInvest({ listPrice: 300_000, rentZestimate: 1300 })!;
+    expect(great.grade).toBe("A");
+    expect(weak.grade).toBe("F");
+  });
+
+  it("quickRatio uses only price + Zillow rent (no ACS) and returns nothing without rent", () => {
+    expect(quickRatio({ listPrice: 100_000, rentZestimate: 1040 })).toMatchObject({ ratioPct: "1.04%", onePct: "pass", rent: 1040 });
+    expect(quickRatio({ listPrice: 100_000, rentZestimate: 900 })?.onePct).toBe("near");
+    expect(quickRatio({ listPrice: 100_000, rentZestimate: 600 })?.onePct).toBe("fail");
+    expect(quickRatio({ listPrice: 100_000 })).toBeUndefined();
+    expect(quickRatio({ rentZestimate: 1200 })).toBeUndefined();
   });
 });

@@ -1,16 +1,14 @@
 {
   "name": "bargain-finder",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "description": "Personal Chrome extension that scores Zillow listings in Madison and Fayette Counties, KY.",
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "vitest run",
-    "test:e2e": "npm run build && xvfb-run -a npx playwright test tests/e2e/real-markup.spec.ts",
-    "refresh-sales": "python3 scripts/refresh-fayette-sales.py --download",
+    "test:e2e": "npm run build && xvfb-run -a npx playwright test tests/e2e/invest.spec.ts",
     "test:live-apis": "vitest run -c vitest.live.config.ts",
-    "test:live": "npm run build && xvfb-run -a npx playwright test tests/e2e/live.spec.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
@@ -18,7 +16,6 @@
     "@types/chrome": "^0.0.287",
     "@types/geojson": "^7946.0.16",
     "@types/jsdom": "^30.0.0",
-    "@types/leaflet": "^1.9.23",
     "@types/node": "^26.6.11",
     "esbuild": "^0.25.0",
     "jsdom": "^31.0.1",

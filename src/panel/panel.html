@@ -4,160 +4,70 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Bargain Finder</title>
-    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="panel.css" />
   </head>
   <body>
     <header>
       <h1>Bargain Finder</h1>
-      <p>Madison and Fayette Counties, KY · personal use</p>
-      <div id="progress" class="progress" hidden aria-live="polite">
-        <span class="spinner" aria-hidden="true"></span>
-        <span id="progress-text"></span>
-        <span class="progress-track" aria-hidden="true"><span id="progress-bar" class="progress-bar"></span></span>
-      </div>
-      <nav class="tabs" role="tablist">
-        <button id="tab-page" type="button" role="tab" aria-selected="true">This page</button>
-        <button id="tab-top" type="button" role="tab" aria-selected="false">Top scored <span id="top-count" class="count"></span></button>
-      </nav>
+      <p id="address" class="muted small">Rental numbers for the listing you have open</p>
     </header>
-    <div id="top-view" hidden>
-      <section>
-        <h2>Top scored properties</h2>
-        <p class="muted small">Every listing Bargain Finder has scored in Fayette and Madison Counties, best first. It grows as you browse Zillow.</p>
-        <div class="sort-row" role="group" aria-label="Sort Top scored">
-          <span class="muted small">Sort</span>
-          <button type="button" class="sort-btn" data-sort="bargain" id="sort-bargain">Bargain score</button>
-          <button type="button" class="sort-btn" data-sort="invest">Investment score</button>
-          <button type="button" class="sort-btn" data-sort="rentRatio" id="sort-ratio" title="Monthly rent divided by list price. The 1% rule is 1.00% or more.">Rent-to-price</button>
-          <button type="button" class="sort-btn" data-sort="cashFlow">Cash flow</button>
-        </div>
-        <div class="filters">
-          <button id="match-zillow" type="button" class="primary-sm" title="Copy the filters of the Zillow search in your open tab">Match Zillow filters</button>
-          <span class="muted small" id="match-note" role="status"></span>
-        </div>
-        <fieldset class="types" id="f-types"><legend>Property type</legend></fieldset>
-        <div class="filters">
-          <label>County
-            <select id="f-county">
-              <option value="all">All</option>
-              <option value="fayette">Fayette</option>
-              <option value="madison">Madison</option>
-            </select>
-          </label>
-          <label>City <input id="f-city" list="f-city-list" type="text" placeholder="any" autocomplete="off" /></label>
-          <datalist id="f-city-list"></datalist>
-          <label>ZIP <input id="f-zip" type="text" placeholder="any" inputmode="numeric" autocomplete="off" /></label>
-        </div>
-        <div class="filters">
-          <label>Min price <input id="f-min" type="number" min="0" step="5000" placeholder="any" inputmode="numeric" /></label>
-          <label>Max price <input id="f-max" type="number" min="0" step="5000" placeholder="any" inputmode="numeric" /></label>
-          <label>Beds
-            <select id="f-beds"><option value="">Any</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option><option value="5">5+</option></select>
-          </label>
-          <label>Baths
-            <select id="f-baths"><option value="">Any</option><option value="1">1+</option><option value="1.5">1.5+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option></select>
-          </label>
-        </div>
-        <div class="filters">
-          <label>Lot min (acres) <input id="f-lot-min" type="number" min="0" step="0.25" placeholder="any" inputmode="decimal" /></label>
-          <label>Lot max (acres) <input id="f-lot-max" type="number" min="0" step="0.25" placeholder="any" inputmode="decimal" /></label>
-          <label>Days on Zillow
-            <select id="f-dom"><option value="">Any</option><option value="1">1 day</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="180">6 months</option><option value="360">12 months</option><option value="720">24 months</option><option value="1080">36 months</option></select>
-          </label>
-        </div>
-        <div class="filters">
-          <label class="check"><input id="f-stale" type="checkbox" /> Show stale (not seen in 7+ days)</label>
-          <label class="check"><input id="f-onepct" type="checkbox" /> Meets 1% rule</label>
-          <button id="f-reset" type="button" class="link">Reset filters</button>
-        </div>
-        <p class="muted small" id="top-summary"></p>
-        <ol id="top-rows" class="top-rows"></ol>
-        <button id="top-more" type="button" hidden>Show 100 more</button>
-        <details class="settings" id="invest-settings">
-          <summary>Investment assumptions</summary>
-          <p class="muted small">Used for cash flow and the Investment score. Defaults are a starting point, not advice. HUD Fair Market Rent is not used (it needs an API token); rent is the Zillow rent Zestimate, or ACS median gross rent when that is missing.</p>
-          <div class="settings-grid">
-            <label>Down payment % <input id="s-down" type="number" min="0" max="100" step="5" /></label>
-            <label>Interest rate % <input id="s-rate" type="number" min="0" max="20" step="0.125" /></label>
-            <label>Loan years <input id="s-years" type="number" min="1" max="40" step="1" /></label>
-            <label>Vacancy % <input id="s-vacancy" type="number" min="0" max="50" step="1" /></label>
-            <label>Management % <input id="s-mgmt" type="number" min="0" max="40" step="1" /></label>
-            <label>Maintenance % <input id="s-maint" type="number" min="0" max="40" step="1" /></label>
-            <label>Insurance % of price / yr <input id="s-ins" type="number" min="0" max="5" step="0.1" /></label>
-            <label>Tax fallback % of price / yr <input id="s-tax" type="number" min="0" max="5" step="0.1" /></label>
+
+    <main id="empty" class="empty">
+      <p id="empty-text">Open a listing on Zillow to see its numbers.</p>
+    </main>
+
+    <main id="property" hidden>
+      <section class="hero" id="hero">
+        <div class="hero-top">
+          <div>
+            <div class="ratio-label">Rent-to-price</div>
+            <div id="ratio" class="ratio">—</div>
           </div>
-          <button type="button" id="s-save" class="primary-sm">Save and recompute</button>
-          <span class="muted small" id="s-note" role="status"></span>
+          <div class="hero-tags">
+            <span id="onepct" class="tag">—</span>
+            <span id="grade" class="grade" title="Investment grade, driven mainly by rent ratio and cash flow">—</span>
+          </div>
+        </div>
+        <dl class="hero-dl">
+          <div><dt>Est. rent</dt><dd><span id="rent">—</span><span class="muted small" id="rent-source"></span></dd></div>
+          <div><dt>List price</dt><dd id="list-price">—</dd></div>
+        </dl>
+        <p id="rent-note" class="note" hidden></p>
+        <p id="flood" class="flood muted">Flood: checking…</p>
+      </section>
+
+      <section id="stats-section">
+        <h2>Investor numbers</h2>
+        <div id="stats" class="stats"></div>
+        <h3>Max offer</h3>
+        <div id="offers" class="stats"></div>
+        <details class="breakdown">
+          <summary>Monthly breakdown</summary>
+          <dl id="breakdown" class="kv"></dl>
         </details>
-        <div class="data-tools">
-          <span class="muted small">All saved listings (ignores filters):</span>
-          <button id="export-csv" type="button" class="link">Export CSV</button>
-          <button id="export-json" type="button" class="link">Export JSON</button>
-          <button id="import-json" type="button" class="link">Import JSON…</button>
-          <input id="import-file" type="file" accept=".json,application/json" hidden />
-          <span class="muted small" id="data-note" role="status"></span>
-        </div>
-        <div class="danger-zone">
-          <button id="clear-saved" type="button" class="link danger">Clear saved listings…</button>
-          <span class="muted small" id="clear-note"></span>
-        </div>
       </section>
-    </div>
-    <div id="empty" class="empty">Open a Zillow listing or search in Madison or Fayette County.</div>
-    <div id="results" hidden>
+
       <section>
-        <h2>Search results</h2>
-        <p class="muted" id="results-status"></p>
-        <div class="sort-row" role="group" aria-label="Sort this search">
-          <span class="muted small">Sort</span>
-          <button type="button" class="sort-btn page-sort" data-sort="bargain">Bargain score</button>
-          <button type="button" class="sort-btn page-sort" data-sort="invest">Investment score</button>
-          <button type="button" class="sort-btn page-sort" data-sort="rentRatio" title="Monthly rent divided by list price.">Rent-to-price</button>
-          <button type="button" class="sort-btn page-sort" data-sort="cashFlow">Cash flow</button>
-        </div>
-        <ol id="top-list" class="top-list"></ol>
+        <h2>Deal risks</h2>
+        <ul id="risks" class="rows"></ul>
+        <p id="risk-note" class="muted small"></p>
+        <button id="retry" type="button" class="link" hidden>Retry land checks</button>
       </section>
-    </div>
-    <div id="main" hidden>
-      <div class="score-row">
-        <div class="score-mark">
-          <div id="ring" class="ring">—</div>
-          <span id="ring-label" class="ring-label" hidden>Quick</span>
-        </div>
-        <div class="score-meta">
-          <strong id="address">—</strong>
-          <span id="confidence"></span>
-        </div>
-      </div>
-      <p class="reason" id="reason"></p>
+
       <section>
-        <h2>Price</h2>
-        <dl id="price-dl"></dl>
+        <h2>Price signals</h2>
+        <ul id="signals" class="rows"></ul>
       </section>
-      <section>
-        <h2>Land</h2>
-        <dl id="land-dl"></dl>
-        <p class="muted" id="land-note"></p>
-        <button id="retry" type="button" hidden>Retry unavailable checks</button>
-      </section>
-      <section>
-        <h2>Parcel</h2>
-        <dl id="parcel-dl"></dl>
-      </section>
-    </div>
-    <div id="map-wrap" hidden>
-      <section>
-        <h2>Map of current results</h2>
-        <div class="toolbar">
-          <label><input type="checkbox" id="heat" /> Heatmap</label>
-          <span class="muted" id="map-count"></span>
-        </div>
-        <div id="map"></div>
-      </section>
-    </div>
-    <script src="vendor/leaflet/leaflet.js"></script>
-    <script src="vendor/leaflet/leaflet-heat.js"></script>
-    <script type="module" src="panel.js"></script>
+    </main>
+
+    <section class="settings">
+      <details id="settings">
+        <summary>Assumptions</summary>
+        <p class="muted small">Saved in this browser. Defaults are a starting point, not advice. Rent is Zillow's Rent Zestimate (per-unit rents summed for multi-family); if the page has none, the census-tract median rent is used and marked low confidence. A tax figure on the listing beats the fallback rate.</p>
+        <div id="fields" class="fields"></div>
+        <button id="reset" type="button" class="link">Reset to defaults</button>
+      </details>
+    </section>
+    <script src="panel.js" type="module"></script>
   </body>
 </html>

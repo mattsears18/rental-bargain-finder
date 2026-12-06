@@ -1,24 +1,10 @@
 /**
- * Compact Bargain Finder card injected on Zillow /homedetails/ pages, in a shadow root so
- * Zillow's CSS cannot restyle it. Re-attached when Zillow's SPA wipes the host node.
+ * Compact investor card injected on Zillow /homedetails/ pages (and the listing modal), in a shadow root so Zillow's CSS
+ * cannot restyle it. Re-attached when Zillow's SPA wipes the host node. Order: rent ratio + 1% tag, est. rent + source,
+ * monthly cash flow, other return metrics, then the FEMA flood zone. No soil, septic or slope data here.
  */
-import { displayBadge, isProvisional, QUICK_TOOLTIP, shortScoreLabel } from "../lib/score-label";
-import { ONE_PCT_LABEL, type OnePct } from "../lib/invest";
-
-export type CardHit = {
-  badge: string;
-  score: number;
-  final?: boolean;
-  investScore?: number;
-  rent?: number;
-  ratioPct?: string;
-  onePct?: string;
-  cashFlow?: number;
-  rentSourceLabel?: string;
-  expected?: number;
-  gap?: number;
-  factors?: string[];
-};
+import { ONE_PCT_LABEL } from "../lib/invest";
+import { money, pct1, signedMoney, type PropertyView } from "../lib/property";
 
 const HOST_ID = "bargain-finder-card-host";
 
@@ -26,80 +12,33 @@ const CSS = `
 :host, * { box-sizing: border-box; }
 .card {
   font: 13px/1.35 system-ui, -apple-system, Segoe UI, sans-serif;
-  color: #202124;
-  background: #fff;
-  border: 1px solid #dadce0;
-  border-radius: 12px;
-  padding: 10px 12px 8px;
-  margin: 8px 0 12px;
-  box-shadow: 0 1px 2px rgba(0,0,0,.06);
-  max-width: 42rem;
+  color: #202124; background: #fff; border: 1px solid #dadce0; border-radius: 12px;
+  padding: 10px 12px 8px; margin: 8px 0 12px; box-shadow: 0 1px 2px rgba(0,0,0,.06); max-width: 42rem;
 }
-.card.floating {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 2147483646;
-  width: 320px;
-  margin: 0;
-  box-shadow: 0 8px 24px rgba(0,0,0,.18);
-}
-.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.card.floating { position: fixed; right: 16px; bottom: 16px; z-index: 2147483646; width: 320px; margin: 0; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .brand { font-weight: 800; letter-spacing: 0.02em; font-size: 11px; text-transform: uppercase; color: #3c4043; }
-.details {
-  font: 650 12px/1 system-ui, sans-serif;
-  color: #0b6b36;
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  text-decoration: underline;
-}
-.row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 4px 0; }
-.pill {
-  display: inline-flex; align-items: center; gap: 0.3em;
-  padding: 2px 8px; border-radius: 999px; font-weight: 800; border: 1.5px solid #8fbf9e;
-  background: #cfead8; color: #143d24;
-}
-.pill.mid { background: #f6e7c1; border-color: #d2b36a; color: #5c4308; }
-.pill.low { background: #f6d4d0; border-color: #d18b84; color: #6b1d16; }
-.pill.prov { background: #fff; border: 2px dashed #3c4043; color: #202124; }
-.tag { font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase;
-  padding: 1px 6px; border-radius: 999px; border: 1.5px solid #3c4043; }
+.details { font: 650 12px/1 system-ui, sans-serif; color: #0b6b36; background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline; }
+.hero { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 2px 0 2px; }
+.ratio { font-size: 30px; font-weight: 850; line-height: 1; letter-spacing: -0.02em; }
+.ratio small { font-size: 12px; font-weight: 600; color: #5f6368; letter-spacing: 0; margin-left: 4px; }
+.tag { font-size: 11px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1.5px solid #3c4043; }
 .tag.pass { background: #cfead8; border-color: #5ea674; color: #143d24; }
 .tag.near { background: #f6e7c1; border-color: #d2b36a; color: #5c4308; }
 .tag.fail { background: #f6d4d0; border-color: #d18b84; color: #6b1d16; }
-.metric { color: #3c4043; }
-.metric b { color: #202124; }
-.factors { margin: 6px 0 0; padding: 0 0 0 18px; color: #3c4043; }
-.factors li { margin: 1px 0; }
+.grade { margin-left: auto; font-weight: 800; color: #3c4043; font-size: 12px; }
+.line { margin: 3px 0; color: #3c4043; }
+.line b { color: #202124; }
+.cf b.pos { color: #0b6b36; } .cf b.neg { color: #b3261e; }
+.cf { font-size: 15px; }
+.metrics { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0; color: #3c4043; }
+.metrics b { color: #202124; }
+.flood { margin: 5px 0 0; padding-top: 5px; border-top: 1px solid #eceff1; font-weight: 600; }
+.flood.ok { color: #3c4043; } .flood.warn { color: #8a5a00; }
+.flood.bad { color: #b3261e; font-weight: 800; }
+.flood.muted { color: #5f6368; font-weight: 500; }
 .muted { color: #5f6368; font-size: 12px; }
 `;
-
-function tone(score?: number) {
-  if (score == null) return "";
-  if (score >= 70) return "";
-  if (score >= 40) return "mid";
-  return "low";
-}
-
-function money(n?: number) {
-  if (n == null || !Number.isFinite(n)) return "—";
-  return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-}
-
-function cash(n?: number) {
-  if (n == null || !Number.isFinite(n)) return "—";
-  const sign = n > 0 ? "+" : n < 0 ? "−" : "";
-  return `${sign}$${Math.abs(Math.round(n)).toLocaleString("en-US")}/mo`;
-}
-
-function gapPct(gap?: number) {
-  if (gap == null || !Number.isFinite(gap)) return "—";
-  const pct = `${Math.abs(gap * 100).toFixed(0)}%`;
-  if (Math.abs(gap) < 0.005) return "at expected price";
-  return gap > 0 ? `${pct} under expected` : `${pct} over expected`;
-}
 
 export function isDetailPage(href = location.href): boolean {
   try {
@@ -125,30 +64,32 @@ export function findCardAnchor(root?: ParentNode): { parent: Element; before: No
   return { parent: body ?? (scope as Element), before: null, floating: true };
 }
 
-function renderInner(hit: CardHit | undefined): string {
-  if (!hit || hit.score < 0) {
-    return `<div class="muted">Bargain Finder is scoring this listing…</div>`;
+function esc(s: string) {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+}
+
+export function renderInner(view: PropertyView | undefined): string {
+  if (!view || !view.listing.listPrice) return `<div class="muted">Reading this listing…</div>`;
+  const inv = view.invest;
+  const flood = `<div class="flood ${view.flood.tone}">Flood: ${esc(view.flood.text)}</div>`;
+  if (!inv) {
+    return `<div class="muted">${view.landPending ? "Looking for a rent estimate…" : "No rent estimate for this listing, so no rent ratio."}</div>${flood}`;
   }
-  const quick = isProvisional(hit);
-  const bargain = quick ? shortScoreLabel(hit.score, false) + " Quick" : displayBadge(hit);
-  const one = (hit.onePct === "pass" || hit.onePct === "near" || hit.onePct === "fail" ? hit.onePct : undefined) as OnePct | undefined;
-  const factors = (hit.factors ?? []).slice(0, 3);
+  const cf = inv.cashFlow;
   return `
-    <div class="row">
-      <span class="pill ${quick ? "prov" : tone(hit.score)}" title="${quick ? QUICK_TOOLTIP : ""}">${bargain}</span>
-      ${hit.investScore != null ? `<span class="metric">Investment <b>${hit.investScore}</b></span>` : `<span class="muted">No rent estimate yet</span>`}
+    <div class="hero">
+      <span class="ratio">${esc(inv.ratioPct)}<small>rent / price</small></span>
+      <span class="tag ${inv.onePct}">${ONE_PCT_LABEL[inv.onePct]}</span>
+      <span class="grade" title="Investment grade: rent ratio and cash flow">Grade ${inv.grade}</span>
     </div>
-    <div class="row">
-      ${hit.rent != null ? `<span class="metric">Est. rent <b>${money(hit.rent)}</b>/mo${hit.rentSourceLabel ? ` <span class="muted">(${hit.rentSourceLabel})</span>` : ""}</span>` : ""}
-      ${hit.ratioPct ? `<span class="metric">Rent/price <b>${hit.ratioPct}</b></span>` : ""}
-      ${one ? `<span class="tag ${one}">${ONE_PCT_LABEL[one]}</span>` : ""}
+    <div class="line">Est. rent <b>${money(inv.rent)}</b>/mo <span class="muted">· ${esc(inv.rentSourceLabel)}${inv.unitsUsed > 1 ? ` · ${inv.unitsUsed} units` : ""}</span></div>
+    <div class="line cf">Cash flow <b class="${cf >= 0 ? "pos" : "neg"}">${signedMoney(cf)}</b>/mo</div>
+    <div class="metrics">
+      <span>Cash-on-cash <b>${pct1(inv.cashOnCash)}</b></span>
+      <span>Cap rate <b>${pct1(inv.capRate)}</b></span>
+      <span>Max offer for 1% <b>${money(inv.maxOffer1Pct)}</b></span>
     </div>
-    <div class="row">
-      <span class="metric">Est. cash flow <b>${cash(hit.cashFlow)}</b></span>
-      <span class="metric">${money(hit.expected)} expected · ${gapPct(hit.gap)}</span>
-    </div>
-    ${factors.length ? `<ul class="factors">${factors.map((f) => `<li>${f.replace(/</g, "")}</li>`).join("")}</ul>` : ""}
-  `;
+    ${flood}`;
 }
 
 function ensureHost(anchor: { parent: Element; before: Node | null; floating: boolean }): HTMLElement {
@@ -163,7 +104,7 @@ function ensureHost(anchor: { parent: Element; before: Node | null; floating: bo
   const shadow = host.attachShadow({ mode: "open" });
   const wrap = document.createElement("div");
   wrap.className = anchor.floating ? "card floating" : "card";
-  wrap.innerHTML = `<div class="head"><span class="brand">Bargain Finder</span><button type="button" class="details">Details</button></div><div class="body"></div>`;
+  wrap.innerHTML = `<div class="head"><span class="brand">Bargain Finder · rental numbers</span><button type="button" class="details">Details</button></div><div class="body"></div>`;
   const style = document.createElement("style");
   style.textContent = CSS;
   shadow.append(style, wrap);
@@ -174,7 +115,7 @@ function ensureHost(anchor: { parent: Element; before: Node | null; floating: bo
 }
 
 /** Paint or re-attach the card. No-ops (and never throws) off a detail page or if the DOM isn't ready. */
-export function paintDetailCard(hit: CardHit | undefined): void {
+export function paintDetailCard(view: PropertyView | undefined): void {
   try {
     if (!isDetailPage()) {
       document.getElementById(HOST_ID)?.remove();
@@ -182,7 +123,7 @@ export function paintDetailCard(hit: CardHit | undefined): void {
     }
     const host = ensureHost(findCardAnchor());
     const body = host.shadowRoot?.querySelector(".body");
-    if (body) body.innerHTML = renderInner(hit);
+    if (body) body.innerHTML = renderInner(view);
     const wrap = host.shadowRoot?.querySelector(".card");
     if (wrap) wrap.classList.toggle("floating", findCardAnchor().floating && host.parentElement === document.body);
   } catch {

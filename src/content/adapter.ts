@@ -161,20 +161,8 @@ export function fromZillowObj(o: Obj, fallbackKey?: string): Listing | undefined
   if (!price && lat == null) return undefined;
   const status =
     typeof info.homeStatus === "string" ? info.homeStatus : typeof o.statusType === "string" ? (o.statusType as string) : undefined;
-  // Zillow homeType → PVA-style class, so phase-1 comps compare homes with homes (not land or commercial sales).
   const homeType = String(info.homeType ?? "").toUpperCase();
-  const propertyClass =
-    homeType === "LOT" || homeType === "LAND"
-      ? "land"
-      : /SINGLE|TOWN|CONDO|MANUFACTURED|APARTMENT/.test(homeType)
-        ? "R"
-        : homeType === "MULTI_FAMILY"
-          ? "M"
-          : living && living > 0
-            ? "R"
-            : undefined;
   return {
-    propertyClass,
     homeType: homeType || undefined,
     key: zpid ? `zpid:${zpid}` : fallbackKey ?? `loc:${lat},${lon},${address ?? ""}`,
     url,
@@ -397,6 +385,17 @@ function merge(a: Listing, b: Listing): Listing {
 let accSig = "";
 let jsonSig: string | undefined; // the URL the embedded __NEXT_DATA__ belongs to (the first read of this page load)
 const acc = new Map<string, Listing>();
+/**
+ * Every search listing seen this page load, never reset on navigation. A listing modal opened over a search swaps the URL
+ * to /homedetails/ without a fresh page-state, so the data for it (lat/lon, rent Zestimate, tax) comes from here.
+ */
+const seen = new Map<string, Listing>();
+const SEEN_MAX = 3000;
+function remember(l: Listing) {
+  const prev = seen.get(l.key);
+  seen.set(l.key, prev ? merge(prev, l) : l);
+  if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value as string);
+}
 
 export function readPage(): PageSnapshot {
   const path = location.pathname;
@@ -420,6 +419,9 @@ export function readPage(): PageSnapshot {
     const cutoff = Date.now() - XHR_CARRY_MS;
     for (const [k, v] of xhrBuf) if (v.at < cutoff) xhrBuf.delete(k);
   }
+  for (const { listing } of xhrBuf.values()) remember(listing);
+  for (const l of json) remember(l);
+  for (const { listing } of dom) remember(listing);
   if (!isDetail) {
     for (const { listing } of xhrBuf.values()) acc.set(listing.key, acc.has(listing.key) ? merge(acc.get(listing.key)!, listing) : listing);
     for (const l of json) acc.set(l.key, acc.has(l.key) ? merge(acc.get(l.key)!, l) : l);
@@ -452,6 +454,14 @@ export function readPage(): PageSnapshot {
       }
     }
     if (current) {
+      // Listing modal over a search: the search data for this zpid has coordinates, rent and tax the bare DOM lacks.
+      const known = seen.get(current.key);
+      if (known) current = merge(known, current);
+      if (!current.rentZestimate) {
+        const rz = (document.body.textContent ?? "").match(/Rent Zestimate[^\d$]{0,40}\$\s*([\d,]+)/i);
+        const v = rz && money(rz[1]);
+        if (v && v >= 200 && v < 100000) current.rentZestimate = v;
+      }
       const hist = parsePriceHistoryDom();
       if (hist.length) {
         const withHist = fromZillowObj({ zpid: current.zpid ?? "0", price: current.listPrice ?? 1, priceHistory: hist, latitude: current.lat ?? 0 });

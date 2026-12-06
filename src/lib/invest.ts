@@ -1,5 +1,6 @@
 /**
- * Rental / investment scoring, independent of the Bargain (buy-under-expected-price) score.
+ * Rental / investment math for the one property that is open: rent ratio, 1% rule, cash flow, cash-on-cash, cap rate,
+ * GRM, cash needed, max offers, and an A-F grade driven mainly by rent ratio and cash flow.
  *
  * Rent comes from Zillow's rent Zestimate when the page has one, otherwise ACS median gross rent
  * for the tract (HUD FMR needs an API token, so it is not used). Cash-flow assumptions are
@@ -18,6 +19,10 @@ export interface InvestAssumptions {
   insurancePct: number;
   /** Fallback annual property tax as a fraction of list price when the listing has no tax (0.009 ≈ 0.9% KY). */
   taxRatePct: number;
+  /** Closing costs as a fraction of price, paid in cash on top of the down payment (0.03 = 3%). */
+  closingPct: number;
+  /** Monthly cash flow the "max offer for target cash flow" aims for. */
+  targetCashFlow: number;
 }
 
 export const DEFAULT_ASSUMPTIONS: InvestAssumptions = {
@@ -26,9 +31,12 @@ export const DEFAULT_ASSUMPTIONS: InvestAssumptions = {
   loanYears: 30,
   vacancyPct: 0.08,
   managementPct: 0.08,
-  maintenancePct: 0.05,
+  /** Maintenance + capex reserve as a fraction of rent. */
+  maintenancePct: 0.1,
   insurancePct: 0.005,
   taxRatePct: 0.009,
+  closingPct: 0.03,
+  targetCashFlow: 200,
 };
 
 export function normalizeAssumptions(raw: unknown): InvestAssumptions {
@@ -46,6 +54,8 @@ export function normalizeAssumptions(raw: unknown): InvestAssumptions {
     maintenancePct: num(r.maintenancePct, DEFAULT_ASSUMPTIONS.maintenancePct, 0, 0.4),
     insurancePct: num(r.insurancePct, DEFAULT_ASSUMPTIONS.insurancePct, 0, 0.05),
     taxRatePct: num(r.taxRatePct, DEFAULT_ASSUMPTIONS.taxRatePct, 0, 0.05),
+    closingPct: num(r.closingPct, DEFAULT_ASSUMPTIONS.closingPct, 0, 0.1),
+    targetCashFlow: num(r.targetCashFlow, DEFAULT_ASSUMPTIONS.targetCashFlow, -5000, 20000),
   };
 }
 
@@ -53,7 +63,7 @@ export type RentSource = "zillow" | "zillow-per-unit" | "acs" | "acs-per-unit";
 export type OnePct = "pass" | "near" | "fail";
 
 export const ONE_PCT_LABEL: Record<OnePct, string> = {
-  pass: "1% pass",
+  pass: "1% pass ✓",
   near: "1% near",
   fail: "1% fail",
 };
@@ -68,37 +78,13 @@ export interface InvestInput {
   units?: number;
   /** ACS median gross rent (typically one unit) for the tract/ZIP, used when Zillow has no rent. */
   acsRent?: number;
+  livingAreaSqft?: number;
   /** Annual tax from the listing, if present. */
   taxAnnual?: number;
   taxAssessedValue?: number;
   /** Zillow's propertyTaxRate: 0.84 means 0.84%. */
   propertyTaxRate?: number;
   assumptions?: Partial<InvestAssumptions>;
-}
-
-export interface InvestResult {
-  rent: number;
-  rentSource: RentSource;
-  rentSourceLabel: string;
-  unitsUsed: number;
-  /** Monthly rent / list price (0.0112 = 1.12%). */
-  ratio: number;
-  /** Display form, e.g. "1.12%". */
-  ratioPct: string;
-  onePct: OnePct;
-  /** Annual rent / list price. */
-  grossYield: number;
-  /** Estimated monthly cash flow (can be negative). */
-  cashFlow: number;
-  taxMonthly: number;
-  insuranceMonthly: number;
-  vacancyMonthly: number;
-  managementMonthly: number;
-  maintenanceMonthly: number;
-  debtMonthly: number;
-  investScore: number;
-  confidence: "high" | "medium" | "low";
-  reason: string;
 }
 
 export function formatRatio(ratio: number | undefined): string {
@@ -156,19 +142,76 @@ export function resolveRent(input: Pick<InvestInput, "listPrice" | "rentZestimat
 }
 
 const SOURCE_LABEL: Record<RentSource, string> = {
-  zillow: "Zillow rent Zestimate",
-  "zillow-per-unit": "Zillow rent Zestimate × units",
-  acs: "ACS median gross rent",
-  "acs-per-unit": "ACS median gross rent × units",
+  zillow: "Zillow Rent Zestimate",
+  "zillow-per-unit": "Zillow Rent Zestimate × units",
+  acs: "ACS tract median rent (fallback)",
+  "acs-per-unit": "ACS tract median rent × units (fallback)",
 };
 
-function annualTax(input: InvestInput, a: InvestAssumptions): number {
-  if (input.taxAnnual && input.taxAnnual > 0) return input.taxAnnual;
+export type Grade = "A" | "B" | "C" | "D" | "F";
+
+export function gradeFor(score: number): Grade {
+  return score >= 85 ? "A" : score >= 70 ? "B" : score >= 55 ? "C" : score >= 40 ? "D" : "F";
+}
+
+/**
+ * Annual tax. A tax figure from the listing (or an assessed value) is fixed; otherwise it is a rate on whatever
+ * price is being tested, which matters for the max-offer solve.
+ */
+function taxModel(input: InvestInput, a: InvestAssumptions): { fixedAnnual: number; perDollarAnnual: number } {
+  if (input.taxAnnual && input.taxAnnual > 0) return { fixedAnnual: input.taxAnnual, perDollarAnnual: 0 };
   const raw = input.propertyTaxRate;
   // 0.84 → 0.84%; 0.0084 is already a fraction.
   const rate = raw == null ? a.taxRatePct : raw > 0.2 ? raw / 100 : raw;
-  const base = input.taxAssessedValue && input.taxAssessedValue > 0 ? input.taxAssessedValue : input.listPrice;
-  return base * rate;
+  if (input.taxAssessedValue && input.taxAssessedValue > 0) return { fixedAnnual: input.taxAssessedValue * rate, perDollarAnnual: 0 };
+  return { fixedAnnual: 0, perDollarAnnual: rate };
+}
+
+export interface InvestResult {
+  rent: number;
+  rentSource: RentSource;
+  rentSourceLabel: string;
+  unitsUsed: number;
+  listPrice: number;
+  /** Monthly rent / list price (0.0112 = 1.12%). */
+  ratio: number;
+  /** Display form, e.g. "1.12%". */
+  ratioPct: string;
+  onePct: OnePct;
+  /** Annual rent / list price. */
+  grossYield: number;
+  /** Gross rent multiplier: price / annual rent. */
+  grm: number;
+  /** Estimated monthly cash flow (can be negative). */
+  cashFlow: number;
+  taxMonthly: number;
+  insuranceMonthly: number;
+  vacancyMonthly: number;
+  managementMonthly: number;
+  maintenanceMonthly: number;
+  debtMonthly: number;
+  /** Net operating income per year (rent less vacancy, tax, insurance, management, maintenance; before debt). */
+  noiAnnual: number;
+  /** NOI / price. */
+  capRate: number;
+  downPayment: number;
+  closingCosts: number;
+  /** Down payment + closing costs. */
+  cashNeeded: number;
+  /** Annual cash flow / cash needed. */
+  cashOnCash: number | undefined;
+  pricePerSqft?: number;
+  /** Price per unit, only for multi-unit properties. */
+  pricePerUnit?: number;
+  /** Highest price at which monthly rent is still 1.00% of price. */
+  maxOffer1Pct: number;
+  /** Highest price that still reaches the target monthly cash flow (undefined when no positive price does). */
+  maxOfferTargetCf: number | undefined;
+  targetCashFlow: number;
+  /** 0-100 driven by rent ratio (70 pts at 1%) with a cash-flow adjustment of ±25. */
+  investScore: number;
+  grade: Grade;
+  confidence: "high" | "medium" | "low";
 }
 
 export function scoreInvest(input: InvestInput): InvestResult | undefined {
@@ -176,34 +219,42 @@ export function scoreInvest(input: InvestInput): InvestResult | undefined {
   const resolved = resolveRent(input);
   if (!resolved) return undefined;
   const a = normalizeAssumptions(input.assumptions);
+  const price = input.listPrice;
   const rent = Math.round(resolved.rent);
-  const ratio = rent / input.listPrice;
-  const taxMonthly = annualTax(input, a) / 12;
-  const insuranceMonthly = (input.listPrice * a.insurancePct) / 12;
+  const ratio = rent / price;
+  const tax = taxModel(input, a);
+  const taxMonthly = (tax.fixedAnnual + tax.perDollarAnnual * price) / 12;
+  const insuranceMonthly = (price * a.insurancePct) / 12;
   const vacancyMonthly = rent * a.vacancyPct;
   const managementMonthly = rent * a.managementPct;
   const maintenanceMonthly = rent * a.maintenancePct;
-  const principal = input.listPrice * (1 - a.downPaymentPct);
-  const debtMonthly = monthlyDebt(principal, a.interestRate, a.loanYears);
-  const cashFlow =
-    rent - taxMonthly - insuranceMonthly - vacancyMonthly - managementMonthly - maintenanceMonthly - debtMonthly;
+  const debtPerDollar = monthlyDebt(1 - a.downPaymentPct, a.interestRate, a.loanYears);
+  const debtMonthly = debtPerDollar * price;
+  const operatingMonthly = taxMonthly + insuranceMonthly + vacancyMonthly + managementMonthly + maintenanceMonthly;
+  const cashFlow = rent - operatingMonthly - debtMonthly;
+  const noiAnnual = (rent - operatingMonthly) * 12;
+  const downPayment = price * a.downPaymentPct;
+  const closingCosts = price * a.closingPct;
+  const cashNeeded = downPayment + closingCosts;
   const ratioScore = Math.min(100, Math.max(0, (ratio / 0.01) * 70));
   const cfScore = Math.min(25, Math.max(-25, cashFlow / 20));
   const investScore = Math.round(Math.min(100, Math.max(0, ratioScore + cfScore)));
-  const onePct = onePctBand(ratio);
-  const confidence: InvestResult["confidence"] =
-    resolved.source === "zillow" || resolved.source === "zillow-per-unit" ? "medium" : "low";
-  const yieldPct = ((rent * 12) / input.listPrice) * 100;
-  const reason = `${formatRatio(ratio)} rent-to-price (${SOURCE_LABEL[resolved.source]})${resolved.unitsUsed > 1 ? `, ${resolved.unitsUsed} units` : ""} · ${ONE_PCT_LABEL[onePct]} · ${yieldPct.toFixed(1)}% gross yield · cash flow ${cashFlow >= 0 ? "+" : "−"}$${Math.abs(Math.round(cashFlow)).toLocaleString("en-US")}/mo`;
+  // cash flow is linear in price: cf(P) = rent·(1−vac−mgmt−maint) − fixedTax/12 − P·(taxRate/12 + ins/12 + debtPerDollar)
+  const A = rent * (1 - a.vacancyPct - a.managementPct - a.maintenancePct) - tax.fixedAnnual / 12;
+  const B = tax.perDollarAnnual / 12 + a.insurancePct / 12 + debtPerDollar;
+  const solved = B > 0 ? (A - a.targetCashFlow) / B : undefined;
+  const units = resolved.unitsUsed;
   return {
     rent,
     rentSource: resolved.source,
     rentSourceLabel: SOURCE_LABEL[resolved.source],
-    unitsUsed: resolved.unitsUsed,
+    unitsUsed: units,
+    listPrice: price,
     ratio,
     ratioPct: formatRatio(ratio),
-    onePct,
-    grossYield: (rent * 12) / input.listPrice,
+    onePct: onePctBand(ratio),
+    grossYield: (rent * 12) / price,
+    grm: price / (rent * 12),
     cashFlow,
     taxMonthly,
     insuranceMonthly,
@@ -211,18 +262,30 @@ export function scoreInvest(input: InvestInput): InvestResult | undefined {
     managementMonthly,
     maintenanceMonthly,
     debtMonthly,
+    noiAnnual,
+    capRate: noiAnnual / price,
+    downPayment,
+    closingCosts,
+    cashNeeded,
+    cashOnCash: cashNeeded > 0 ? (cashFlow * 12) / cashNeeded : undefined,
+    pricePerSqft: input.livingAreaSqft && input.livingAreaSqft > 0 ? price / input.livingAreaSqft : undefined,
+    pricePerUnit: units >= 2 ? price / units : undefined,
+    maxOffer1Pct: Math.floor(rent / 0.01),
+    maxOfferTargetCf: solved != null && solved > 0 ? Math.floor(solved) : undefined,
+    targetCashFlow: a.targetCashFlow,
     investScore,
-    confidence,
-    reason,
+    grade: gradeFor(investScore),
+    confidence: resolved.source === "zillow" || resolved.source === "zillow-per-unit" ? "medium" : "low",
   };
 }
 
-export type InvestSortKey = "bargain" | "invest" | "rentRatio" | "cashFlow";
-
-/** Sort key for rent-ratio / cash-flow / investment lists: missing rent goes last. */
-export function investSortValue(sort: InvestSortKey, r: { score?: number; investScore?: number; rentRatio?: number; cashFlow?: number }): number | undefined {
-  if (sort === "bargain") return r.score;
-  if (sort === "invest") return r.investScore;
-  if (sort === "rentRatio") return r.rentRatio;
-  return r.cashFlow;
+/** Rent ratio from data already on a Zillow search card (price + rent Zestimate / unit rents). No ACS, no network. */
+export function quickRatio(l: { listPrice?: number; rentZestimate?: number; unitRents?: number[]; units?: number }):
+  | { rent: number; ratio: number; ratioPct: string; onePct: OnePct }
+  | undefined {
+  if (!l.listPrice || l.listPrice <= 0) return undefined;
+  const r = resolveRent({ listPrice: l.listPrice, rentZestimate: l.rentZestimate, unitRents: l.unitRents, units: l.units });
+  if (!r) return undefined;
+  const ratio = r.rent / l.listPrice;
+  return { rent: Math.round(r.rent), ratio, ratioPct: formatRatio(ratio), onePct: onePctBand(ratio) };
 }

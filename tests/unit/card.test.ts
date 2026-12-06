@@ -1,7 +1,8 @@
 
 import { describe, expect, it } from "vitest";
 import { JSDOM } from "jsdom";
-import { findCardAnchor, isDetailPage } from "../../src/content/card";
+import { findCardAnchor, isDetailPage, renderInner } from "../../src/content/card";
+import { analyzeProperty } from "../../src/lib/property";
 
 describe("detail card placement", () => {
   it("recognizes Zillow home details URLs and ignores searches", () => {
@@ -22,5 +23,37 @@ describe("detail card placement", () => {
     const b = findCardAnchor(bare.document);
     expect(b.floating).toBe(true);
     expect(b.parent).toBe(bare.document.body);
+  });
+});
+
+describe("card content", () => {
+  const base = { key: "zpid:1", listPrice: 200_000, address: "1 Main St" };
+  const view = (listing: object, land?: object, landDone = true) =>
+    analyzeProperty({ listing: { ...base, ...listing }, land: land as never, landState: landDone ? "done" : "pending", slopeState: landDone ? "done" : "pending", updatedAt: 0 }, undefined);
+
+  it("leads with the rent ratio and 1% tag, then rent, cash flow, other returns, then the flood zone", () => {
+    const html = renderInner(view({ rentZestimate: 2100 }, { errors: [], epaSites: [], flood: { zone: "X", floodway: false, sfha: false } }));
+    const order = ["1.05%", "1% pass", "Est. rent", "Cash flow", "Cash-on-cash", "Cap rate", "Max offer for 1%", "Flood: Zone X, minimal"].map((s) => html.indexOf(s));
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(html).toContain("Zillow Rent Zestimate");
+    expect(html).toContain("$210,000".replace("210", "210")); // max offer for 1% = rent / 0.01
+  });
+
+  it("shows a high-risk flood zone in red and never shows soil, septic or slope", () => {
+    const html = renderInner(
+      view({ rentZestimate: 1500 }, { errors: [], epaSites: [], slopePct: 22, flood: { zone: "AE", floodway: false, sfha: true }, soil: { septic: "very limited" } }),
+    );
+    expect(html).toContain('class="flood bad"');
+    expect(html).toContain("Flood: Zone AE, high risk");
+    expect(html).not.toMatch(/septic|soil|slope/i);
+  });
+
+  it("says so when there is no rent, still shows flood, and never throws on a half-read listing", () => {
+    const html = renderInner(view({}, { errors: [], epaSites: [], flood: { zone: "X", floodway: false, sfha: false } }));
+    expect(html).toMatch(/No rent estimate/);
+    expect(html).toContain("Flood: Zone X");
+    expect(renderInner(undefined)).toMatch(/Reading/);
+    expect(renderInner(view({ rentZestimate: 1500 }, undefined, false))).toContain("Flood: checking");
   });
 });

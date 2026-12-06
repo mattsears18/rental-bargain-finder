@@ -1,7 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { readFileSync } from "fs";
 import { join } from "path";
-import { badgeStats, launch, root } from "./helpers";
+import { launch, root, shots } from "./helpers";
 
 const fixture = (name: string) => readFileSync(join(root, "fixtures/live", name), "utf8");
 let context: BrowserContext;
@@ -14,79 +14,129 @@ async function open(url: string, file: string): Promise<Page> {
   const html = fixture(file);
   const page = await context.newPage();
   await page.route("https://www.zillow.com/**", (route) =>
-    route.request().resourceType() === "document"
-      ? route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
-      : route.abort(),
+    route.request().resourceType() === "document" ? route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }) : route.abort(),
   );
   await page.goto(url, { waitUntil: "domcontentloaded" });
   return page;
 }
 
-test("Top scored and This page can sort by rent-to-price; ratio is visible; missing rent sorts last", async () => {
-  test.setTimeout(180_000);
-  const page = await open("https://www.zillow.com/lexington-ky/", "lexington-search.html");
-  await expect.poll(async () => (await badgeStats(page)).scored, { timeout: 60_000 }).toBeGreaterThanOrEqual(9);
+async function tabIdOf(urlPart: string): Promise<number> {
+  const sw = context.serviceWorkers()[0];
+  return sw.evaluate(async (part) => {
+    const tabs = await chrome.tabs.query({});
+    return tabs.find((t) => t.url?.includes(part))!.id!;
+  }, urlPart);
+}
 
+async function panelFor(urlPart: string): Promise<Page> {
   const panel = await context.newPage();
-  await panel.goto(`chrome-extension://${extensionId}/panel.html`);
-  await panel.click("#tab-top");
-  await expect.poll(async () => panel.locator("#top-rows .trow").count(), { timeout: 30_000 }).toBeGreaterThan(5);
+  await panel.goto(`chrome-extension://${extensionId}/panel.html?tab=${await tabIdOf(urlPart)}`);
+  return panel;
+}
 
-  await panel.click("#sort-ratio");
-  await expect.poll(async () => panel.getAttribute("#sort-ratio", "aria-pressed")).toBe("true");
-  const ratios = await panel.evaluate(() =>
-    [...document.querySelectorAll("#top-rows .trow .tratio")].map((n) => n.textContent ?? ""),
-  );
-  expect(ratios.length).toBeGreaterThan(3);
-  expect(ratios.every((s) => /^\d+\.\d{2}%$/.test(s))).toBe(true);
-  const nums = ratios.map((s) => Number(s.replace("%", "")));
-  expect(nums).toEqual([...nums].sort((a, b) => b - a));
-  // rows with no rent estimate, if any, are after every row that has a ratio
-  const order = await panel.evaluate(() =>
-    [...document.querySelectorAll("#top-rows .trow")].map((r) => ({
-      ratio: r.querySelector(".tratio")?.textContent ?? null,
-      none: /no rent est/.test(r.textContent ?? ""),
-    })),
-  );
-  const lastWith = order.map((r) => !!r.ratio).lastIndexOf(true);
-  const firstNone = order.findIndex((r) => r.none);
-  if (firstNone >= 0) expect(firstNone).toBeGreaterThan(lastWith);
+const DETAIL = "https://www.zillow.com/homedetails/2833-Clays-Mill-Rd-Lexington-KY-40503/77557354_zpid/";
 
-  await panel.click("#tab-page");
-  await panel.locator(".page-sort[data-sort='rentRatio']").click();
-  const pageRatios = await panel.evaluate(() =>
-    [...document.querySelectorAll("#top-list .tratio")].map((n) => n.textContent ?? ""),
-  );
-  expect(pageRatios.length).toBeGreaterThan(0);
-  expect(pageRatios.every((s) => /^\d+\.\d{2}%$/.test(s))).toBe(true);
-  const pnums = pageRatios.map((s) => Number(s.replace("%", "")));
-  expect(pnums).toEqual([...pnums].sort((a, b) => b - a));
+test("search cards get a small rent-ratio pill from page data only, none without rent, and no old score badges", async () => {
+  test.setTimeout(120_000);
+  const page = await open("https://www.zillow.com/lexington-ky/", "lexington-search.html");
+  await expect.poll(async () => page.locator(".bf-pill").count(), { timeout: 60_000 }).toBeGreaterThan(3);
+  const info = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll("article[id^='zpid_'], article[data-testid='property-card']")];
+    return {
+      cards: cards.length,
+      pills: [...document.querySelectorAll(".bf-pill")].map((p) => ({ text: p.textContent ?? "", tone: (p as HTMLElement).dataset.tone })),
+      perCard: cards.map((c) => c.querySelectorAll(".bf-pill").length),
+      oldBadges: document.querySelectorAll(".bf-badge").length,
+    };
+  });
+  expect(info.pills.every((p) => /^\d+\.\d{2}%( ✓)?$/.test(p.text))).toBe(true);
+  expect(info.pills.filter((p) => p.tone === "pass").every((p) => p.text.endsWith("✓"))).toBe(true);
+  expect(Math.max(...info.perCard)).toBe(1);
+  expect(info.oldBadges).toBe(0);
+  // search pages never create a "current property" for the panel
+  const panel = await panelFor("lexington-ky");
+  await expect(panel.locator("#empty")).toBeVisible();
+  await expect(panel.locator("#empty-text")).toHaveText("Open a listing on Zillow to see its numbers.");
+  await expect(panel.locator("#property")).toBeHidden();
+  // lists, tabs, filters and maps are gone from the panel
+  expect(await panel.locator("#top-view, .tabs, #f-county, #map-wrap, #results").count()).toBe(0);
   await panel.close();
+  await page.screenshot({ path: join(shots, "v2-search-pills.png") });
   await page.close();
 });
 
-test("a Bargain Finder card is injected on a Zillow detail page, with rent, ratio, and a Details control", async () => {
+test("a listing page shows the investor card (ratio first, flood last, no soil/septic/slope) and the panel shows that one property", async () => {
   test.setTimeout(180_000);
-  const page = await open(
-    "https://www.zillow.com/homedetails/2833-Clays-Mill-Rd-Lexington-KY-40503/77557354_zpid/",
-    "lexington-detail.html",
-  );
+  const page = await open(DETAIL, "lexington-detail.html");
+  const host = page.locator("#bargain-finder-card-host");
+  await expect.poll(async () => page.evaluate(() => !!document.getElementById("bargain-finder-card-host")?.shadowRoot?.textContent?.includes("rent / price")), { timeout: 60_000 }).toBe(true);
+  // flood result lands in the card
   await expect
-    .poll(async () => page.evaluate(() => !!document.getElementById("bargain-finder-card-host")?.shadowRoot), { timeout: 60_000 })
-    .toBe(true);
+    .poll(async () => page.evaluate(() => document.getElementById("bargain-finder-card-host")!.shadowRoot!.textContent ?? ""), { timeout: 90_000 })
+    .toMatch(/Flood: (Zone|no FEMA)/);
   const text = await page.evaluate(() => document.getElementById("bargain-finder-card-host")!.shadowRoot!.textContent ?? "");
-  expect(text).toMatch(/Bargain Finder/);
-  expect(text).toMatch(/Investment/);
-  expect(text).toMatch(/Est\. rent/);
-  expect(text).toMatch(/\d+\.\d{2}%/); // rent-to-price
-  expect(text).toMatch(/1% (pass|near|fail)/);
-  expect(text).toMatch(/Details/);
-  // card sits in the document near the price block when that block exists
-  const placement = await page.evaluate(() => {
-    const host = document.getElementById("bargain-finder-card-host")!;
-    const price = document.querySelector("[data-testid='price']");
-    return { floating: host.parentElement === document.body, afterPrice: !!(price && price.parentElement?.contains(host)) };
-  });
-  expect(placement.floating || placement.afterPrice).toBe(true);
+  const order = ["rent / price", "1% ", "Est. rent", "Cash flow", "Cash-on-cash", "Cap rate", "Max offer for 1%", "Flood:"].map((s) => text.indexOf(s));
+  expect(order.every((i) => i >= 0)).toBe(true);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
+  expect(text).toMatch(/\d\.\d{2}%/);
+  expect(text).toMatch(/Zillow Rent Zestimate/);
+  expect(text).not.toMatch(/septic|soil|slope|Bargain score|Quick/i);
+  expect(await host.count()).toBe(1);
+  await host.screenshot({ path: join(shots, "v2-detail-card.png") });
+
+  const panel = await panelFor("homedetails");
+  await expect(panel.locator("#property")).toBeVisible();
+  await expect(panel.locator("#empty")).toBeHidden();
+  await expect(panel.locator("#address")).toContainText("Clays Mill");
+  // 2,110 rent on the listed price: the hero ratio, tag, rent and price
+  const ratio = (await panel.locator("#ratio").textContent())!;
+  expect(ratio).toMatch(/^\d\.\d{2}%$/);
+  await expect(panel.locator("#onepct")).toHaveText(/1% (pass ✓|near|fail)/);
+  await expect(panel.locator("#rent")).toContainText("$2,110");
+  await expect(panel.locator("#rent-source")).toContainText("Zillow Rent Zestimate");
+  await expect(panel.locator("#list-price")).toContainText("$");
+  await expect(panel.locator("#grade")).toHaveText(/Grade [A-F]/);
+  for (const k of ["Monthly cash flow", "Cash-on-cash", "Cap rate", "Gross yield", "GRM", "Price / sqft", "Cash needed", "To hit 1%", "cash flow"]) {
+    await expect(panel.locator("#property")).toContainText(k);
+  }
+  // flood shows in the hero and in Deal risks; soils/septic are gone entirely
+  await expect.poll(async () => panel.locator("#flood").textContent(), { timeout: 90_000 }).toMatch(/Flood: (Zone|no FEMA)/);
+  await expect(panel.locator("#risks")).toContainText("Flood zone");
+  await expect(panel.locator("#property")).toContainText("Price signals");
+  expect((await panel.locator("body").textContent())!).not.toMatch(/septic|soils?\b/i);
+  // editable assumptions change the numbers and persist
+  const before = (await panel.locator("#stats").textContent())!;
+  const down = panel.locator("#fields input[data-key='downPaymentPct']");
+  await panel.locator("#settings summary").click();
+  await down.fill("5");
+  await down.dispatchEvent("change");
+  await expect.poll(async () => panel.locator("#stats").textContent()).not.toBe(before);
+  const saved = await panel.evaluate(() => chrome.storage.local.get("investSettings"));
+  expect((saved.investSettings as { downPaymentPct: number }).downPaymentPct).toBeCloseTo(0.05, 6);
+  // the card on the page follows the same assumptions
+  await expect
+    .poll(async () => page.evaluate(() => document.getElementById("bargain-finder-card-host")!.shadowRoot!.textContent ?? ""))
+    .not.toBe(text);
+  await panel.screenshot({ path: join(shots, "v2-detail-panel.png"), fullPage: true });
+  await panel.locator("#reset").click();
+  await panel.close();
+
+  // SPA re-render: Zillow wiping our node gets it back
+  await page.evaluate(() => document.getElementById("bargain-finder-card-host")?.remove());
+  await expect(host).toHaveCount(1, { timeout: 15_000 });
+  await page.close();
+});
+
+test("a listing with no rent estimate says so and still shows the flood zone", async () => {
+  test.setTimeout(120_000);
+  const page = await open("https://www.zillow.com/homedetails/289-Turner-Rdg-Richmond-KY-40475/105886046_zpid/", "richmond-detail.html");
+  await expect.poll(async () => page.evaluate(() => !!document.getElementById("bargain-finder-card-host")?.shadowRoot), { timeout: 60_000 }).toBe(true);
+  await expect
+    .poll(async () => page.evaluate(() => document.getElementById("bargain-finder-card-host")!.shadowRoot!.textContent ?? ""), { timeout: 90_000 })
+    .toMatch(/Flood: (Zone|no FEMA)/);
+  const text = await page.evaluate(() => document.getElementById("bargain-finder-card-host")!.shadowRoot!.textContent ?? "");
+  // either no rent at all, or the low-confidence census fallback: never a fabricated Zillow figure
+  expect(/No rent estimate/.test(text) || /ACS tract median rent/.test(text)).toBe(true);
+  expect(text).not.toMatch(/septic|soil|slope/i);
   await page.close();
 });

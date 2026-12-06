@@ -7,7 +7,7 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["chrome", "vitest/globals", "geojson", "leaflet", "node"], "resolveJsonModule": true
+    "types": ["chrome", "vitest/globals", "node"], "resolveJsonModule": true
   },
   "include": ["src", "tests", "scripts"]
 }
