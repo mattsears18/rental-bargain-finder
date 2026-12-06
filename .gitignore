@@ -1,0 +1,30 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+out/
+coverage/
+.cache/
+
+# Packaged extension artifacts
+*.zip
+
+# Secrets and local env
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+**/secrets/
+
+# OS / editor
+.DS_Store
+*.swp
+Thumbs.db
+
+# Ranker live state (may contain API-backed caches)
+ranker/state/
+ranker/output/
