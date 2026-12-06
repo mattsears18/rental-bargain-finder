@@ -140,9 +140,10 @@ Verified on **live zillow.com** (Playwright Chromium with this extension loaded,
 - Lexington detail page (107 Loch Lomond Dr): the side panel showed the real price, comps, days on Zillow, flood, soils, slope (Open-Meteo fallback), EPA sites, frontage (Loch Lomond Dr) and the parcel.
 - An earlier probe saw badges on all 41 Lexington cards after scrolling to the end of the list.
 
+- Richmond detail page (115 Canterbury Rd): the side panel showed list price $200,000, Zestimate, area baseline, Days on Zillow 3, flood X, soils, slope 1.6% (USGS 3DEP 1 m), frontage (Canterbury Spr), and the Madison parcel 093A-0003-0032 with zoning RC-1. This run found and fixed two bugs: a bogus original list price parsed from the history table, and missing days on market.
+
 Verified only on **real captured Zillow HTML** (`fixtures/live/`), not live:
 
-- Richmond detail page side panel. Live loads were HTTP 403 three times in a row.
 - Badge re-attach after Zillow wipes them, and badges on new cards after a pan or page change.
 
 Why: Zillow's pagination and map-pan requests trigger a "Press & Hold" bot check for an automated browser, and repeated loads from this datacenter IP get 403s. The tests do not solve or evade that check. In your own Chrome these flows are normal browsing.

@@ -145,12 +145,14 @@ function renderMap(
   heatLayer?.remove();
   pinLayer = L.layerGroup();
   const pts: [number, number, number][] = [];
+  let scoredCount = 0;
   const bounds: L.LatLngExpression[] = [];
   for (const l of listings) {
     if (l.lat == null || l.lon == null) continue;
     const raw = scoreMap[l.key]?.score;
     const sc = raw != null && raw >= 0 ? raw : undefined;
     bounds.push([l.lat, l.lon]);
+    if (sc != null) scoredCount++;
     pts.push([l.lat, l.lon, sc != null ? Math.max(0.15, sc / 100) : 0.15]);
     const m = L.circleMarker([l.lat, l.lon], {
       radius: l.key === currentKey ? 10 : 7,
@@ -164,7 +166,7 @@ function renderMap(
     );
     pinLayer.addLayer(m);
   }
-  document.getElementById("map-count")!.textContent = `${bounds.length} plotted · ${pts.filter((p) => p[2] > 0.15).length} scored`;
+  document.getElementById("map-count")!.textContent = `${bounds.length} plotted · ${scoredCount} scored`;
   pinLayer.addTo(map);
   if (heatOn() && pts.length) {
     heatLayer = L.heatLayer(pts, {

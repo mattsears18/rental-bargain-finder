@@ -1,13 +1,13 @@
 {
-  "startedAt": "2026-12-06T02:23:17.947Z",
+  "startedAt": "2026-12-06T02:30:00.997Z",
   "richmond_detail": {
     "url": "https://www.zillow.com/homedetails/115-Canterbury-Rd-Richmond-KY-40475/116034431_zpid/",
     "panel": {
       "ring": "44",
       "address": "115 Canterbury Rd, Richmond, KY 40475",
-      "confidence": "medium confidence · 0 comps (zillow-on-page)",
-      "price": "List price$200,000Expected price$208,900Zestimate$199,100Area baseline (ACS, trended)$223,601Gap4.3%Original list price$20,000,060Septic: very limited soils-15",
-      "land": "Flood zoneX · area of minimal flood hazardSoils / septicvery limited · Robertsville silt loam, 0 to 2 percent slopesSlope1.2% · Open-Meteo 90 mEPA sites ≤ 0.5 miNone foundRoad frontageYes · Canterbury Spr",
+      "confidence": "medium confidence · no nearby sale comps · based on Zestimate and area baseline",
+      "price": "List price$200,000Expected price$208,900Zestimate$199,100Area baseline (ACS, trended)$223,601Gap4.3%Days on Zillow3Septic: very limited soils-15",
+      "land": "Flood zoneX · area of minimal flood hazardSoils / septicvery limited · Robertsville silt loam, 0 to 2 percent slopesSlope1.6% · USGS 3DEP 1 mEPA sites ≤ 0.5 miNone foundRoad frontageYes · Canterbury Spr",
       "landNote": "",
       "mapCount": "9 plotted · 2 scored",
       "pins": 9,
