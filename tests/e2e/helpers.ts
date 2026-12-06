@@ -70,5 +70,7 @@ export async function panelState(panel: Page) {
     mapCount: document.getElementById("map-count")?.textContent ?? "",
     pins: document.querySelectorAll(".leaflet-interactive").length,
     resultsStatus: document.getElementById("results-status")?.textContent ?? "",
+    progress: document.getElementById("progress-text")?.textContent ?? "",
+    progressHidden: (document.getElementById("progress") as HTMLElement | null)?.hidden ?? true,
   }));
 }

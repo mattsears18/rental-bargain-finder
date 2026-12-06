@@ -47,7 +47,7 @@ The score is 0–100. Higher means a better bargain after land problems and sell
 
 4. **Motivated-seller bonuses:** days on market > 1.5× / 2× the median of the current search (+5 / +8), price cuts (+3 each, +2 more if cuts total ≥ 10% of the original list, cap +10), keywords such as as-is, estate, auction, motivated (+5 once).
 
-5. **Output:** a 0–100 score, high/medium/low confidence, a one-line reason, and a badge like `81 · 8% under comps · out of flood zone`. Map pins are green at 70+, yellow at 40–69, red below 40. A `~` before the number means low confidence. A grey “No score · not enough data” badge means no price source was available for that listing (nothing is left “Scoring…” forever).
+5. **Output:** a 0–100 score, high/medium/low confidence, a one-line reason, and a badge like `81 · 8% under comps · out of flood zone`. Map pins are green at 70+, yellow at 40–69, red below 40. A `~` before the number means low confidence. A grey “No score · not enough data” badge means no price source was available for that listing (nothing is left “Scoring…” forever). The side panel shows a spinner and a short progress line (for example “Scoring 9 of 15…”, then land and slope counts) while any listing’s score or land check is still running, and hides it when everything has finished or failed.
 
 Weights and point values are starting defaults, not a fitted model. Tune them after using it on real listings.
 

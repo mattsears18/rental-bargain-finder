@@ -243,6 +243,10 @@ function stats() {
     total: all.length,
     scored: all.filter((l) => (scores.get(l.key)?.score ?? -1) >= 0).length,
     landDone: all.filter((l) => analyses.get(l.key)?.landState === "done").length,
+    slopeDone: all.filter((l) => {
+      const a = analyses.get(l.key);
+      return !!a && a.landState === "done" && a.slopeState !== "pending";
+    }).length,
     updatedAt: Date.now(),
   };
 }

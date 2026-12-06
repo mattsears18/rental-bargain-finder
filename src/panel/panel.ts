@@ -1,5 +1,6 @@
 import type { Analysis } from "../background/sw";
 import type { BargainScore, Listing } from "../lib/types";
+import { progressFraction, progressMessage, type ProgressStats } from "./progress";
 
 // Leaflet and leaflet.heat are loaded as globals from vendor scripts.
 declare const L: any;
@@ -32,8 +33,9 @@ function render(analysis?: Analysis) {
   main.hidden = false;
   const s = analysis.score;
   const ring = document.getElementById("ring")!;
+  const scoring = !s && !analysis.scoreError && analysis.landState !== "done";
   ring.textContent = s ? String(s.score) : "—";
-  ring.className = `ring ${tone(s?.score)}`;
+  ring.className = `ring ${scoring ? "pending" : tone(s?.score)}`;
   document.getElementById("address")!.textContent = analysis.listing.address ?? "This listing";
   document.getElementById("confidence")!.textContent = s
     ? `${s.confidence} confidence · ${analysis.compsCount ? `${analysis.compsCount} comps (${analysis.compsPrimary === "fayette-pva" ? "Fayette PVA sales" : "sold homes on this page"})` : "no nearby sale comps · based on Zestimate and area baseline"}`
@@ -188,6 +190,17 @@ function renderMap(
   setTimeout(() => map?.invalidateSize(), 80);
 }
 
+
+function renderProgress(stats?: ProgressStats, settled?: number, analysis?: Analysis) {
+  const el = document.getElementById("progress")!;
+  const text = document.getElementById("progress-text")!;
+  const bar = document.getElementById("progress-bar") as HTMLElement;
+  const msg = progressMessage({ stats, settled, current: analysis });
+  el.hidden = !msg;
+  text.textContent = msg;
+  bar.style.width = `${Math.round(progressFraction({ stats, settled, current: analysis }) * 100)}%`;
+}
+
 function renderTop(listings: Listing[], scoreMap: ScoreMap, stats?: { total: number; scored: number; landDone: number }) {
   const status = document.getElementById("results-status")!;
   status.textContent = stats
@@ -222,8 +235,11 @@ async function refresh() {
   document.getElementById("empty")!.hidden = hasAnything;
   document.getElementById("map-wrap")!.hidden = !hasAnything;
   document.getElementById("results")!.hidden = !(listings.length > 1);
+  const stats = (res?.stats ?? stored.stats) as ProgressStats | undefined;
+  const settled = listings.length ? listings.filter((l) => scoreMap[l.key] != null).length : undefined;
   render(latest);
-  renderTop(listings, scoreMap, res?.stats ?? stored.stats);
+  renderProgress(stats, settled, latest);
+  renderTop(listings, scoreMap, stats);
   if (hasAnything) renderMap(listings, scoreMap, currentKey);
 }
 
