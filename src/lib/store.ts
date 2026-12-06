@@ -5,7 +5,7 @@
  * to chrome.storage.local under the key "saved". One compact record per listing (~400 bytes), capped at MAX_SAVED.
  */
 import { countyHint } from "./geo";
-import type { Listing } from "./types";
+import type { LandCheck, Listing } from "./types";
 
 export type CountyKey = "fayette" | "madison";
 export type TypeKey = "house" | "condo" | "multi" | "land" | "manufactured" | "other";
@@ -13,9 +13,16 @@ export type Stage = "quick" | "land" | "full";
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const STALE_DAYS = 7;
-export const MAX_SAVED = 2500;
+export const MAX_SAVED = 10000;
+export const MAX_HISTORY = 24;
 export const SAVED_KEY = "saved";
 export const FINALS_KEY = "finals";
+
+/** One observed list price. Zillow's own price history is not fetched; this is every price this browser has seen. */
+export interface PricePoint {
+  t: number;
+  price: number;
+}
 
 export interface SavedListing {
   key: string;
@@ -40,6 +47,28 @@ export interface SavedListing {
   final: boolean;
   firstSeen: number;
   lastSeen: number;
+  // Detail kept for export (all optional: absent until the land checks have run).
+  zestimate?: number;
+  sqft?: number;
+  acres?: number;
+  dom?: number;
+  /** FEMA flood zone, e.g. "X" or "AE". */
+  floodZone?: string;
+  /** In a Special Flood Hazard Area. */
+  sfha?: boolean;
+  floodway?: boolean;
+  slopePct?: number;
+  soil?: string;
+  septic?: string;
+  /** Nearest EPA site within the search radius. */
+  epaCount?: number;
+  epaNearestMi?: number;
+  epaNearest?: string;
+  /** Road frontage: true / false, absent = unknown. */
+  frontage?: boolean;
+  parcelId?: string;
+  /** Observed list prices, oldest first; a point is added only when the price changes. */
+  priceHistory?: PricePoint[];
 }
 
 export type SavedMap = Record<string, SavedListing>;
@@ -87,6 +116,7 @@ export function zillowUrl(l: { url?: string; zpid?: string }): string {
 export interface ScoredInput {
   listing: Listing;
   parcelCounty?: string;
+  land?: LandCheck;
   score: { score: number; confidence: "high" | "medium" | "low"; gap: number; expected: number; reason: string };
   stage: Stage;
   final: boolean;
@@ -98,6 +128,8 @@ export function toRecord(input: ScoredInput, now: number): SavedListing | undefi
   if (!isForSale(l.status) || !l.listPrice || s.score < 0) return undefined;
   const county = countyOf(l.lat, l.lon, input.parcelCounty);
   if (!county) return undefined;
+  const land = input.land;
+  const epa = land?.epaSites?.length ? [...land.epaSites].sort((a, b) => a.distanceMi - b.distanceMi) : [];
   return {
     key: l.key,
     zpid: l.zpid,
@@ -118,15 +150,50 @@ export function toRecord(input: ScoredInput, now: number): SavedListing | undefi
     final: input.final,
     firstSeen: now,
     lastSeen: now,
+    zestimate: l.zestimate ? Math.round(l.zestimate) : undefined,
+    sqft: l.livingAreaSqft ? Math.round(l.livingAreaSqft) : undefined,
+    acres: l.lotAcres != null ? Math.round(l.lotAcres * 1000) / 1000 : land?.parcel?.acres,
+    dom: l.daysOnMarket,
+    floodZone: land?.flood?.zone,
+    sfha: land?.flood?.sfha,
+    floodway: land?.flood?.floodway,
+    slopePct: land?.slopePct != null ? Math.round(land.slopePct * 10) / 10 : undefined,
+    soil: land?.soil?.name,
+    septic: land?.soil?.septic,
+    epaCount: land ? epa.length : undefined,
+    epaNearestMi: epa[0] ? Math.round(epa[0].distanceMi * 100) / 100 : undefined,
+    epaNearest: epa[0]?.name,
+    frontage: typeof land?.roadFrontage === "boolean" ? land.roadFrontage : undefined,
+    parcelId: land?.parcel?.id,
+    priceHistory: [{ t: now, price: Math.round(l.listPrice) }],
   };
 }
+
+/** Union of two price histories: sorted by time, a point dropped when the price did not change from the one before. */
+export function mergeHistory(a: PricePoint[] = [], b: PricePoint[] = []): PricePoint[] {
+  const all = [...a, ...b].filter((p) => Number.isFinite(p.t) && Number.isFinite(p.price)).sort((x, y) => x.t - y.t);
+  const out: PricePoint[] = [];
+  for (const p of all) if (!out.length || out[out.length - 1].price !== p.price) out.push({ t: p.t, price: p.price });
+  return out.length > MAX_HISTORY ? [out[0], ...out.slice(out.length - (MAX_HISTORY - 1))] : out;
+}
+
+/** Fields a later, thinner record (e.g. a quick pass before the land checks) must not erase. */
+const DETAIL_KEYS = [
+  "zestimate", "sqft", "acres", "dom", "floodZone", "sfha", "floodway", "slopePct", "soil", "septic",
+  "epaCount", "epaNearestMi", "epaNearest", "frontage", "parcelId",
+] as const;
 
 /** Insert or update. firstSeen is kept; lastSeen moves to now; a later stage is never replaced by an earlier one. */
 export function upsert(map: SavedMap, rec: SavedListing): SavedListing {
   const prev = map[rec.key];
   const rank: Record<Stage, number> = { quick: 0, land: 1, full: 2 };
   const stage = prev && rank[prev.stage] > rank[rec.stage] ? prev.stage : rec.stage;
-  const next = { ...rec, stage, firstSeen: prev?.firstSeen ?? rec.firstSeen };
+  const next: SavedListing = { ...rec, stage, firstSeen: prev?.firstSeen ?? rec.firstSeen };
+  if (prev) {
+    const bag = next as unknown as Record<string, unknown>;
+    for (const k of DETAIL_KEYS) if (bag[k] === undefined && prev[k] !== undefined) bag[k] = prev[k];
+    next.priceHistory = mergeHistory(prev.priceHistory, rec.priceHistory);
+  }
   map[rec.key] = next;
   return next;
 }

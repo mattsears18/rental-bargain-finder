@@ -115,10 +115,10 @@ describe("store updates and size", () => {
     expect(prune(map, 4)).toBe(0);
   });
 
-  it("stays small: a full store of MAX_SAVED records is well under a megabyte and a half", () => {
+  it("stays small: a full store of MAX_SAVED (10,000) records is only a few MB (unlimitedStorage permission)", () => {
     const map: SavedMap = {};
     for (let i = 0; i < MAX_SAVED; i++) upsert(map, rec({ key: `zpid:${100000 + i}`, address: `${1000 + i} Longer Street Name Dr, Lexington, KY 40517`, reason: "9% under zestimate, out of flood zone, septic very limited soils" }));
-    expect(JSON.stringify(map).length).toBeLessThan(1_500_000);
+    expect(JSON.stringify(map).length).toBeLessThan(6_000_000);
   });
 });
 

@@ -44,6 +44,14 @@
         <p class="muted small" id="top-summary"></p>
         <ol id="top-rows" class="top-rows"></ol>
         <button id="top-more" type="button" hidden>Show 100 more</button>
+        <div class="data-tools">
+          <span class="muted small">All saved listings (ignores filters):</span>
+          <button id="export-csv" type="button" class="link">Export CSV</button>
+          <button id="export-json" type="button" class="link">Export JSON</button>
+          <button id="import-json" type="button" class="link">Import JSON…</button>
+          <input id="import-file" type="file" accept=".json,application/json" hidden />
+          <span class="muted small" id="data-note" role="status"></span>
+        </div>
         <div class="danger-zone">
           <button id="clear-saved" type="button" class="link danger">Clear saved listings…</button>
           <span class="muted small" id="clear-note"></span>

@@ -1,5 +1,6 @@
 import type { Analysis } from "../background/sw";
 import type { BargainScore, Listing } from "../lib/types";
+import { parseImport, toCsv, toJson } from "../lib/export";
 import { progressFraction, progressMessage, type ProgressStats } from "./progress";
 import {
   DEFAULT_FILTERS,
@@ -370,6 +371,7 @@ function initTopView() {
     topLimit += 100;
     renderTopView();
   });
+  initDataTools();
   // Clearing deletes every saved listing and stored final score, so it takes two clicks.
   const clear = el<HTMLButtonElement>("clear-saved");
   let armed: number | undefined;
@@ -394,6 +396,56 @@ function initTopView() {
   });
   el("tab-page").addEventListener("click", () => setView("page"));
   el("tab-top").addEventListener("click", () => setView("top"));
+}
+
+function download(name: string, mime: string, body: string) {
+  const url = URL.createObjectURL(new Blob([body], { type: mime }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Export everything saved as CSV or JSON (a plain Blob download, no permissions), and merge a JSON file back in. */
+function initDataTools() {
+  const note = el("data-note");
+  const stamp = () => new Date().toISOString().slice(0, 10);
+  const exportAs = (kind: "csv" | "json") => {
+    const rows = Object.values(savedCache);
+    if (!rows.length) {
+      note.textContent = "Nothing saved yet.";
+      return;
+    }
+    if (kind === "csv") download(`bargain-finder-${stamp()}.csv`, "text/csv;charset=utf-8", toCsv(rows));
+    else download(`bargain-finder-${stamp()}.json`, "application/json", toJson(rows));
+    note.textContent = `Exported ${rows.length} listings as ${kind.toUpperCase()}.`;
+  };
+  el("export-csv").addEventListener("click", () => exportAs("csv"));
+  el("export-json").addEventListener("click", () => exportAs("json"));
+  const file = el<HTMLInputElement>("import-file");
+  el("import-json").addEventListener("click", () => file.click());
+  file.addEventListener("change", async () => {
+    const f = file.files?.[0];
+    file.value = "";
+    if (!f) return;
+    try {
+      const { records, rejected } = parseImport(await f.text());
+      if (!records.length) throw new Error("No usable listings in that file.");
+      const res = await chrome.runtime.sendMessage({ type: "IMPORT_SAVED", records });
+      if (!res?.ok) throw new Error("The extension did not respond. Reload it and try again.");
+      note.textContent =
+        `Imported ${records.length}: ${res.added} new, ${res.updated} updated, ${res.unchanged} unchanged` +
+        (rejected ? `, ${rejected} skipped as invalid` : "") +
+        (res.trimmed ? `, ${res.trimmed} oldest dropped at the size limit` : "") +
+        `. ${res.total} saved.`;
+      await refresh();
+    } catch (e) {
+      note.textContent = e instanceof Error ? e.message : String(e);
+    }
+  });
 }
 
 async function refresh() {

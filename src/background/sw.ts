@@ -5,7 +5,8 @@ import { cacheClearMisses, cachePruneExpired } from "../lib/cache";
 import { scoreListing } from "../lib/score";
 import { buildScoreInput } from "../lib/score-input";
 import { FINAL_MAX_AGE_MS, canReuse, inputSig, richness, stripGeometry, type FinalRecord } from "../lib/final";
-import { MAX_SAVED, SAVED_KEY, FINALS_KEY, prune, toRecord, upsert, type SavedMap, type Stage } from "../lib/store";
+import { mergeInto, sanitize } from "../lib/export";
+import { MAX_SAVED, SAVED_KEY, FINALS_KEY, prune, toRecord, upsert, type SavedListing, type SavedMap, type Stage } from "../lib/store";
 import type { BargainScore, LandCheck, Listing } from "../lib/types";
 import type { PageSnapshot } from "../content/adapter";
 
@@ -130,7 +131,7 @@ function stageOf(a: Analysis): Stage {
 function recordSaved(a: Analysis, final: boolean) {
   if (!a.score) return;
   const rec = toRecord(
-    { listing: a.listing, parcelCounty: a.land?.parcel?.county, score: a.score, stage: stageOf(a), final },
+    { listing: a.listing, parcelCounty: a.land?.parcel?.county, land: a.land, score: a.score, stage: stageOf(a), final },
     Date.now(),
   );
   if (!rec) return;
@@ -472,6 +473,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         frontage: a.land?.roadFrontage,
       })),
     });
+    return true;
+  }
+  if (msg?.type === "IMPORT_SAVED") {
+    void (async () => {
+      await ready;
+      // The panel has already validated the file; records are re-checked here because this is the only writer.
+      const incoming = (Array.isArray(msg.records) ? msg.records : []).map((x: unknown) => sanitize(x)).filter((r: SavedListing | undefined): r is SavedListing => !!r);
+      const result = mergeInto(saved, incoming, MAX_SAVED);
+      await flushSaved();
+      sendResponse({ ok: true, ...result, total: Object.keys(saved).length });
+    })();
     return true;
   }
   if (msg?.type === "CLEAR_SAVED") {

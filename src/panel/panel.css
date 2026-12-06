@@ -136,5 +136,6 @@ button.link.danger { color: var(--bad); }
 .trow.prov { opacity: 0.72; }
 .trow.stale .pill { background: #e8eaed; color: #555; }
 .pill.prov, .ring.prov { border-style: dashed; opacity: 0.8; }
+.data-tools { margin-top: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .danger-zone { margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 #top-more { margin-top: 8px; }
