@@ -28,3 +28,6 @@ Thumbs.db
 # Ranker live state (may contain API-backed caches)
 ranker/state/
 ranker/output/
+
+__pycache__/
+*.pyc

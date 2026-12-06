@@ -68,7 +68,7 @@ async function main(): Promise<number> {
   }
 
   const shimStorage = installNodeShims(path.join(ROOT, "state", "land-cache.json"));
-  setFayetteBundle(JSON.parse(fs.readFileSync(path.resolve(ROOT, "../bargain-finder/src/data/fayette-sales.json"), "utf8")));
+  setFayetteBundle(JSON.parse(fs.readFileSync(path.resolve(ROOT, "../extension/src/data/fayette-sales.json"), "utf8")));
   const stateFile = path.join(stateDir, "state.json");
   const state = loadState(stateFile);
 

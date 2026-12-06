@@ -10,7 +10,7 @@
     "resolveJsonModule": true,
     "types": ["chrome", "node", "geojson"],
     "baseUrl": ".",
-    "paths": { "@engine/*": ["../bargain-finder/src/lib/*"] }
+    "paths": { "@engine/*": ["../extension/src/lib/*"] }
   },
   "include": ["src", "tests", "scripts"]
 }

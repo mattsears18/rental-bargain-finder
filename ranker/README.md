@@ -4,13 +4,20 @@ Daily/weekly job that finds bargains among **all active for-sale listings in Fay
 pull every listing from RentCast, score each one with the Bargain Finder engine, rank, and write a CSV, a JSON and a
 top-25 summary with links.
 
-The scoring engine is **imported read-only** from `../bargain-finder/src/lib` (tsconfig/vitest alias `@engine/*`), so
-fixes made there flow straight through. Nothing in `../bargain-finder` is edited or copied.
+The scoring engine is **imported read-only** from `../extension/src/lib` (tsconfig/vitest alias `@engine/*`), so
+fixes made there flow straight through. Nothing in `../extension` is edited or copied.
+
+
+> **Compatibility:** this job was written against Bargain Finder 1.x scoring modules
+> (`score`, `final`, comps, soils, and the Fayette PVA sales bundle). Those were removed
+> in extension 2.0.0, which is a one-property investor tool. Path aliases now point at
+> `../extension/src/lib`, but the ranker will not run against the current extension tree
+> until those engine modules are restored or the ranker is updated.
 
 ## Run it
 
 ```bash
-cd /workspace/bargain-ranker
+cd /workspace/real-estate/ranker
 npm install                                  # once
 
 npm run run:fixtures                         # whole pipeline on SYNTHETIC listings, no key, 0 RentCast requests

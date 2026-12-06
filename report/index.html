@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rent-to-price — Fayette &amp; Madison Counties, KY</title>
+  <meta name="description" content="Every active for-sale listing in Fayette and Madison Counties, Kentucky, ranked by rent-to-price ratio.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <p class="kicker">Investment screen</p>
+      <h1>Rent-to-price in Fayette &amp; Madison Counties</h1>
+      <p class="lede">Every active for-sale listing we could pull, with an estimated monthly rent and the rent-to-price ratio. Sort and filter here; open a property on Zillow to verify.</p>
+      <p class="as-of" id="as-of">Loading listings…</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="summary" id="summary" aria-live="polite"></section>
+
+    <form class="filters" id="filters" autocomplete="off">
+      <label>County
+        <select name="county" id="f-county"><option value="">All</option></select>
+      </label>
+      <label>City
+        <select name="city" id="f-city"><option value="">All</option></select>
+      </label>
+      <label>Type
+        <select name="type" id="f-type"><option value="">All</option></select>
+      </label>
+      <label>Min beds
+        <select name="beds" id="f-beds">
+          <option value="">Any</option>
+          <option value="1">1+</option>
+          <option value="2">2+</option>
+          <option value="3">3+</option>
+          <option value="4">4+</option>
+          <option value="5">5+</option>
+        </select>
+      </label>
+      <label>Min price
+        <input type="number" name="minPrice" id="f-min-price" inputmode="numeric" min="0" step="1000" placeholder="No min">
+      </label>
+      <label>Max price
+        <input type="number" name="maxPrice" id="f-max-price" inputmode="numeric" min="0" step="1000" placeholder="No max">
+      </label>
+      <label>1% rule
+        <select name="tag" id="f-tag">
+          <option value="">All</option>
+          <option value="pass">Pass (≥ 1.00%)</option>
+          <option value="close">Close (0.80–0.99%)</option>
+          <option value="fail">Fail (&lt; 0.80%)</option>
+          <option value="none">No rent estimate</option>
+        </select>
+      </label>
+      <label class="search">Address or MLS
+        <input type="search" name="q" id="f-q" placeholder="Search address or MLS">
+      </label>
+      <button type="reset" id="f-reset">Clear filters</button>
+    </form>
+
+    <p class="result-count" id="result-count"></p>
+
+    <div class="table-wrap">
+      <table id="table">
+        <thead>
+          <tr>
+            <th data-key="ratio" aria-sort="descending"><button type="button">Rent / price</button></th>
+            <th data-key="tag"><button type="button">1% rule</button></th>
+            <th data-key="address"><button type="button">Address</button></th>
+            <th data-key="city"><button type="button">City</button></th>
+            <th data-key="county"><button type="button">County</button></th>
+            <th data-key="type"><button type="button">Type</button></th>
+            <th data-key="beds"><button type="button">Beds</button></th>
+            <th data-key="baths"><button type="button">Baths</button></th>
+            <th data-key="sqft"><button type="button">Sqft</button></th>
+            <th data-key="price"><button type="button">Price</button></th>
+            <th data-key="rent"><button type="button">Est. rent</button></th>
+            <th data-key="source"><button type="button">Rent source</button></th>
+            <th data-key="yield"><button type="button">Gross yield</button></th>
+            <th data-key="dom"><button type="button">DOM</button></th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="14">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <section class="caveats">
+      <h2>About these numbers</h2>
+      <ul>
+        <li>Rent figures are <strong>estimates</strong>, not actual leases. Prefer rows whose source is a <strong>Zillow Rent Zestimate</strong> — that is a property-level estimate. A <strong>Redfin estimate</strong> is also property-level. <strong>ACS / Census</strong> figures are the median gross rent for that ZIP and bedroom count (sometimes multiplied for assumed units on a small multi-family), so they are rougher for any one house.</li>
+        <li>The <strong>rent-to-price ratio</strong> is estimated monthly rent divided by list price. The <strong>1% rule</strong> flags a listing when that ratio is at least 1.00% (close if 0.80–0.99%). It is a quick screen, not a full underwriting — taxes, insurance, vacancy, management, maintenance, and interest can still erase the profit.</li>
+        <li>Links go to the <strong>Zillow</strong> listing when we have one, otherwise to Redfin. Prices and availability change; confirm everything on the listing page before you act.</li>
+        <li>This is a personal research tool for Fayette and Madison Counties, Kentucky. It is not investment, legal, or appraisal advice.</li>
+      </ul>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

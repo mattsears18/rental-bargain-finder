@@ -3,3 +3,7 @@ tmp/
 packaged/
 *.zip
 .DS_Store
+dist/
+build/
+.env
+.env.*
