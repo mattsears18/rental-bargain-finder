@@ -118,7 +118,7 @@ dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin: 8px 0; }
 .filters label { display: grid; gap: 2px; font-size: 11px; color: var(--muted); }
 .filters label.check { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink); }
-.filters select, .filters input[type="number"] {
+.filters select, .filters input[type="number"], .filters input[type="text"] {
   font: inherit; font-size: 13px; padding: 3px 6px; width: 110px;
   background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
 }
@@ -139,3 +139,10 @@ button.link.danger { color: var(--bad); }
 .data-tools { margin-top: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .danger-zone { margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 #top-more { margin-top: 8px; }
+
+.filters input[type="text"] { width: 110px; }
+button.primary-sm { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+fieldset.types { border: 1px solid var(--line); border-radius: 8px; margin: 8px 0 0; padding: 4px 8px 6px; display: flex; gap: 4px 12px; flex-wrap: wrap; }
+fieldset.types legend { font-size: 11px; color: var(--muted); padding: 0 4px; }
+fieldset.types label { display: flex; gap: 4px; align-items: center; font-size: 12px; }
+.tdetail { font-size: 12px; color: var(--muted); margin-top: 1px; }

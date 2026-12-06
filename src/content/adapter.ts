@@ -52,6 +52,11 @@ function fmtAddress(street: unknown, city: unknown, state: unknown, zip: unknown
  *  - the data-hdp-srp-context homeInfo on a card ({zpid, price, latitude, longitude, zestimate, daysOnZillow, priceChange, ...})
  *  - detail gdpClientCache property ({zpid, price, zestimate, address{}, latitude, resoFacts, priceHistory?, ...})
  */
+function bedsBaths(v: unknown): number | undefined {
+  const n = num(v);
+  return n != null && n >= 0 && n < 100 ? n : undefined;
+}
+
 export function fromZillowObj(o: Obj, fallbackKey?: string): Listing | undefined {
   const hdp = (o.hdpData as { homeInfo?: Obj } | undefined)?.homeInfo ?? undefined;
   const info: Obj = { ...(hdp ?? {}), ...o };
@@ -167,6 +172,8 @@ export function fromZillowObj(o: Obj, fallbackKey?: string): Listing | undefined
     livingAreaSqft: living && living > 0 ? living : undefined,
     lotAcres,
     daysOnMarket: dom,
+    beds: bedsBaths(info.beds ?? info.bedrooms),
+    baths: bedsBaths(info.baths ?? info.bathrooms),
     originalList: originalList ?? money(info.originalList ?? info.listPriceOriginal),
     priceCuts: cuts.length ? cuts : undefined,
     description: typeof info.description === "string" ? info.description : undefined,

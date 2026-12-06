@@ -61,6 +61,11 @@ export const CSV_COLUMNS: Column[] = [
   { name: "confidence", get: (r) => r.confidence },
   { name: "final", get: (r) => r.final },
   { name: "reason", get: (r) => r.reason, text: true },
+  { name: "city", get: (r) => r.city, text: true },
+  { name: "zip", get: (r) => r.zip },
+  { name: "home_type", get: (r) => r.homeType },
+  { name: "beds", get: (r) => r.beds },
+  { name: "baths", get: (r) => r.baths },
   { name: "zestimate", get: (r) => r.zestimate },
   { name: "sqft", get: (r) => r.sqft },
   { name: "acres", get: (r) => r.acres },
@@ -117,7 +122,7 @@ export function sanitize(raw: unknown): SavedListing | undefined {
   const score = num(r.score);
   if (!key || !price || price <= 0 || score == null || score < 0) return undefined;
   if (!COUNTIES.includes(r.county as CountyKey)) return undefined;
-  const type = (r.type as TypeKey) in TYPE_LABELS ? (r.type as TypeKey) : "other";
+  const type = typeof r.type === "string" && r.type in TYPE_LABELS ? (r.type as TypeKey) : "other";
   const confidence = CONFIDENCE.includes(r.confidence as never) ? (r.confidence as SavedListing["confidence"]) : "low";
   const stage = STAGES.includes(r.stage as Stage) ? (r.stage as Stage) : "quick";
   const zpid = str(r.zpid, 30);
@@ -150,6 +155,11 @@ export function sanitize(raw: unknown): SavedListing | undefined {
     final: bool(r.final) ?? false,
     firstSeen: Math.min(firstSeen, lastSeen),
     lastSeen,
+    city: str(r.city, 80),
+    zip: str(r.zip, 10),
+    homeType: str(r.homeType, 30),
+    beds: num(r.beds),
+    baths: num(r.baths),
     zestimate: num(r.zestimate),
     sqft: num(r.sqft),
     acres: num(r.acres),

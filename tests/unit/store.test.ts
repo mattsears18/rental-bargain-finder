@@ -87,7 +87,7 @@ describe("saved record", () => {
 
   it("classifies Zillow home types", () => {
     expect(classifyType("SINGLE_FAMILY")).toBe("house");
-    expect(classifyType("TOWNHOUSE")).toBe("condo");
+    expect(classifyType("TOWNHOUSE")).toBe("townhome");
     expect(classifyType("MULTI_FAMILY")).toBe("multi");
     expect(classifyType("LOT")).toBe("land");
     expect(classifyType("MANUFACTURED")).toBe("manufactured");
@@ -156,9 +156,9 @@ describe("ranking and filters", () => {
   it("filters by county, type and price range", () => {
     expect(keys({ county: "madison" })).toEqual(["c", "b"]);
     expect(keys({ county: "fayette" })).toEqual(["a", "e"]);
-    expect(keys({ type: "land" })).toEqual(["b"]);
+    expect(keys({ types: ["land"] })).toEqual(["b"]);
     expect(keys({ minPrice: 160_000, maxPrice: 260_000 })).toEqual(["a", "c"]);
-    expect(keys({ county: "madison", type: "house", maxPrice: 200_000 })).toEqual(["c"]);
+    expect(keys({ county: "madison", types: ["house"], maxPrice: 200_000 })).toEqual(["c"]);
     expect(keys({ maxPrice: 1000 })).toEqual([]);
   });
 

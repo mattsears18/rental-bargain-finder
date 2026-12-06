@@ -1,6 +1,7 @@
 import type { Analysis } from "../background/sw";
 import type { BargainScore, Listing } from "../lib/types";
 import { parseImport, toCsv, toJson } from "../lib/export";
+import { filtersFromZillowUrl } from "../lib/zillow-filters";
 import { progressFraction, progressMessage, type ProgressStats } from "./progress";
 import {
   DEFAULT_FILTERS,
@@ -8,8 +9,13 @@ import {
   STALE_DAYS,
   TYPE_LABELS,
   ageLabel,
+  citiesIn,
+  cityOf,
+  domNow,
   isStale,
+  normalizeFilters,
   rankSaved,
+  zipOfRecord,
   type Filters,
   type SavedListing,
   type SavedMap,
@@ -248,7 +254,7 @@ type ScoreMap = Record<string, { badge: string; score: number; final?: boolean }
 let view: "page" | "top" = localStorage.getItem("bf-view") === "top" ? "top" : "page";
 let filters: Filters = (() => {
   try {
-    return { ...DEFAULT_FILTERS, ...(JSON.parse(localStorage.getItem("bf-filters") ?? "{}") as Partial<Filters>) };
+    return normalizeFilters(JSON.parse(localStorage.getItem("bf-filters") ?? "{}"));
   } catch {
     return { ...DEFAULT_FILTERS };
   }
@@ -273,6 +279,20 @@ function gapText(gap: number) {
   return pct === 0 ? "at expected price" : gap > 0 ? `${pct}% under expected` : `${pct}% over expected`;
 }
 
+function detailLine(r: SavedListing, now: number): string {
+  const dom = domNow(r, now);
+  return [
+    r.beds != null ? `${r.beds} bd` : "",
+    r.baths != null ? `${r.baths} ba` : "",
+    r.sqft ? `${r.sqft.toLocaleString("en-US")} sqft` : "",
+    r.acres != null ? `${r.acres} ac` : "",
+    dom != null ? `${dom} days on Zillow` : "",
+    [cityOf(r), zipOfRecord(r)].filter(Boolean).join(" "),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 function rowHtml(r: SavedListing, now: number) {
   const stale = isStale(r, now);
   const tags = [
@@ -286,6 +306,7 @@ function rowHtml(r: SavedListing, now: number) {
     <div>
       <a href="${escapeHtml(r.url)}" target="_blank" rel="noreferrer">${escapeHtml(r.address ?? "Listing")}</a>
       <div class="tmeta">${r.county === "fayette" ? "Fayette" : "Madison"} · ${TYPE_LABELS[r.type]} · ${moneyShort(r.price)} · ${gapText(r.gap)}</div>
+      <div class="tdetail">${escapeHtml(detailLine(r, now))}</div>
       <div class="treason">${escapeHtml(r.reason)}</div>
       ${tags ? `<div class="tags">${tags}</div>` : ""}
     </div>
@@ -297,6 +318,12 @@ function renderTopView() {
   const ranked = rankSaved(savedCache, filters, now);
   const shown = ranked.rows.slice(0, topLimit);
   el("top-count").textContent = ranked.total ? `(${ranked.total})` : "";
+  const cityList = el("f-city-list");
+  const cities = citiesIn(savedCache).slice(0, 60);
+  if (cityList.dataset.sig !== cities.join("|")) {
+    cityList.dataset.sig = cities.join("|");
+    cityList.innerHTML = cities.map((c) => `<option value="${escapeHtml(c)}"></option>`).join("");
+  }
   el("top-summary").textContent = ranked.total
     ? `Showing ${shown.length} of ${ranked.rows.length} matching · ${ranked.total} saved${ranked.hiddenStale ? ` · ${ranked.hiddenStale} stale hidden (not seen in ${STALE_DAYS}+ days)` : ""}`
     : "Nothing saved yet. Open a Zillow search for Fayette or Madison County and scores will collect here.";
@@ -324,11 +351,23 @@ function renderTopView() {
 }
 
 function syncFilterControls() {
-  el<HTMLSelectElement>("f-county").value = filters.county;
-  el<HTMLSelectElement>("f-type").value = filters.type;
-  el<HTMLInputElement>("f-min").value = filters.minPrice != null ? String(filters.minPrice) : "";
-  el<HTMLInputElement>("f-max").value = filters.maxPrice != null ? String(filters.maxPrice) : "";
+  const val = (id: string, v: string) => (el<HTMLInputElement | HTMLSelectElement>(id).value = v);
+  const opt = (n?: number) => (n != null ? String(n) : "");
+  val("f-county", filters.county);
+  val("f-city", filters.city);
+  val("f-zip", filters.zip);
+  val("f-min", opt(filters.minPrice));
+  val("f-max", opt(filters.maxPrice));
+  val("f-beds", opt(filters.minBeds));
+  val("f-baths", opt(filters.minBaths));
+  val("f-lot-min", opt(filters.minLot));
+  val("f-lot-max", opt(filters.maxLot));
+  // A days value Zillow's dropdown does not have (e.g. 3) gets its own entry so it is shown, not silently dropped.
+  const dom = el<HTMLSelectElement>("f-dom");
+  if (filters.maxDom != null && ![...dom.options].some((o) => o.value === String(filters.maxDom))) dom.add(new Option(`${filters.maxDom} days`, String(filters.maxDom)));
+  val("f-dom", opt(filters.maxDom));
   el<HTMLInputElement>("f-stale").checked = filters.showStale;
+  for (const box of document.querySelectorAll<HTMLInputElement>("#f-types input")) box.checked = filters.types.includes(box.value as TypeKey);
 }
 
 function filtersChanged() {
@@ -338,35 +377,42 @@ function filtersChanged() {
 }
 
 function initTopView() {
-  const typeSel = el<HTMLSelectElement>("f-type");
-  for (const [k, label] of Object.entries(TYPE_LABELS) as [TypeKey, string][]) typeSel.add(new Option(label, k));
+  const typeBox = el("f-types");
+  for (const [k, label] of Object.entries(TYPE_LABELS) as [TypeKey, string][]) {
+    if (k === "other") continue; // Zillow has no "other" type
+    const lab = document.createElement("label");
+    lab.innerHTML = `<input type="checkbox" id="f-type-${k}" value="${k}" /> ${escapeHtml(label)}`;
+    typeBox.append(lab);
+  }
   syncFilterControls();
-  const num = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? undefined : Number(v));
-  el("f-county").addEventListener("change", (e) => {
-    filters.county = (e.target as HTMLSelectElement).value as Filters["county"];
-    filtersChanged();
-  });
-  typeSel.addEventListener("change", (e) => {
-    filters.type = (e.target as HTMLSelectElement).value as Filters["type"];
-    filtersChanged();
-  });
-  el("f-min").addEventListener("input", (e) => {
-    filters.minPrice = num((e.target as HTMLInputElement).value);
-    filtersChanged();
-  });
-  el("f-max").addEventListener("input", (e) => {
-    filters.maxPrice = num((e.target as HTMLInputElement).value);
-    filtersChanged();
-  });
-  el("f-stale").addEventListener("change", (e) => {
-    filters.showStale = (e.target as HTMLInputElement).checked;
+  const num = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) || Number(v) < 0 ? undefined : Number(v));
+  const on = (id: string, ev: string, fn: (t: HTMLInputElement & HTMLSelectElement) => void) =>
+    el(id).addEventListener(ev, (e) => {
+      fn(e.target as HTMLInputElement & HTMLSelectElement);
+      filtersChanged();
+    });
+  on("f-county", "change", (t) => (filters.county = t.value as Filters["county"]));
+  on("f-city", "input", (t) => (filters.city = t.value));
+  on("f-zip", "input", (t) => (filters.zip = t.value));
+  on("f-min", "input", (t) => (filters.minPrice = num(t.value)));
+  on("f-max", "input", (t) => (filters.maxPrice = num(t.value)));
+  on("f-beds", "change", (t) => (filters.minBeds = num(t.value)));
+  on("f-baths", "change", (t) => (filters.minBaths = num(t.value)));
+  on("f-lot-min", "input", (t) => (filters.minLot = num(t.value)));
+  on("f-lot-max", "input", (t) => (filters.maxLot = num(t.value)));
+  on("f-dom", "change", (t) => (filters.maxDom = num(t.value)));
+  on("f-stale", "change", (t) => (filters.showStale = t.checked));
+  typeBox.addEventListener("change", () => {
+    filters.types = [...typeBox.querySelectorAll<HTMLInputElement>("input:checked")].map((b) => b.value as TypeKey);
     filtersChanged();
   });
   el("f-reset").addEventListener("click", () => {
     filters = { ...DEFAULT_FILTERS };
+    el("match-note").textContent = "";
     syncFilterControls();
     filtersChanged();
   });
+  el("match-zillow").addEventListener("click", () => void matchZillow());
   el("top-more").addEventListener("click", () => {
     topLimit += 100;
     renderTopView();
@@ -446,6 +492,34 @@ function initDataTools() {
       note.textContent = e instanceof Error ? e.message : String(e);
     }
   });
+}
+
+/** The Zillow search to read filters from: the active Zillow tab, else the most recently used one. */
+async function zillowSearchUrl(): Promise<string | undefined> {
+  try {
+    const tabs = await chrome.tabs.query({ url: ["https://www.zillow.com/*", "https://zillow.com/*"] });
+    const rank = (t: chrome.tabs.Tab) => (t.active ? 2 : 0) + (t.highlighted ? 1 : 0);
+    const searches = tabs.filter((t) => filtersFromZillowUrl(t.url));
+    searches.sort((a, b) => rank(b) - rank(a) || ((b as { lastAccessed?: number }).lastAccessed ?? 0) - ((a as { lastAccessed?: number }).lastAccessed ?? 0));
+    if (searches[0]?.url) return searches[0].url;
+  } catch {
+    // no tabs access: fall through to the last page the content script reported
+  }
+  const snap = (await chrome.storage.local.get("snapshot")).snapshot as { url?: string } | undefined;
+  return snap?.url;
+}
+
+async function matchZillow() {
+  const note = el("match-note");
+  const match = filtersFromZillowUrl(await zillowSearchUrl());
+  if (!match) {
+    note.textContent = "Open a Zillow search page first, then try again.";
+    return;
+  }
+  filters = { ...match.filters, showStale: filters.showStale };
+  syncFilterControls();
+  filtersChanged();
+  note.textContent = `Copied: ${match.copied.join("; ")}.${match.ignored.length ? ` Not copied: ${match.ignored.join("; ")}.` : ""}`;
 }
 
 async function refresh() {

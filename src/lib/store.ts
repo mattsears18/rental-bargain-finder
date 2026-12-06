@@ -8,7 +8,7 @@ import { countyHint } from "./geo";
 import type { LandCheck, Listing } from "./types";
 
 export type CountyKey = "fayette" | "madison";
-export type TypeKey = "house" | "condo" | "multi" | "land" | "manufactured" | "other";
+export type TypeKey = "house" | "townhome" | "condo" | "multi" | "land" | "manufactured" | "other";
 export type Stage = "quick" | "land" | "full";
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -47,10 +47,18 @@ export interface SavedListing {
   final: boolean;
   firstSeen: number;
   lastSeen: number;
-  // Detail kept for export (all optional: absent until the land checks have run).
+  // Fields the Top scored filters (and the export) use. Optional: records saved by older versions lack some.
+  city?: string;
+  zip?: string;
+  /** Zillow's homeType as seen, e.g. SINGLE_FAMILY. */
+  homeType?: string;
+  beds?: number;
+  baths?: number;
   zestimate?: number;
   sqft?: number;
+  /** Lot size in acres (Zillow's lot size, else the parcel's). */
   acres?: number;
+  /** Days on Zillow when last seen. */
   dom?: number;
   /** FEMA flood zone, e.g. "X" or "AE". */
   floodZone?: string;
@@ -75,7 +83,8 @@ export type SavedMap = Record<string, SavedListing>;
 
 export const TYPE_LABELS: Record<TypeKey, string> = {
   house: "House",
-  condo: "Condo / townhome",
+  townhome: "Townhome",
+  condo: "Condo",
   multi: "Multi-family",
   land: "Land / lot",
   manufactured: "Manufactured",
@@ -85,7 +94,8 @@ export const TYPE_LABELS: Record<TypeKey, string> = {
 export function classifyType(homeType?: string, propertyClass?: string): TypeKey {
   const t = (homeType ?? "").toUpperCase();
   if (t === "SINGLE_FAMILY") return "house";
-  if (t === "TOWNHOUSE" || t === "CONDO" || t === "APARTMENT") return "condo";
+  if (t === "TOWNHOUSE") return "townhome";
+  if (t === "CONDO" || t === "APARTMENT") return "condo";
   if (t === "MULTI_FAMILY") return "multi";
   if (t === "LOT" || t === "LAND") return "land";
   if (t === "MANUFACTURED") return "manufactured";
@@ -150,6 +160,11 @@ export function toRecord(input: ScoredInput, now: number): SavedListing | undefi
     final: input.final,
     firstSeen: now,
     lastSeen: now,
+    city: l.city,
+    zip: l.zip,
+    homeType: l.homeType,
+    beds: l.beds,
+    baths: l.baths,
     zestimate: l.zestimate ? Math.round(l.zestimate) : undefined,
     sqft: l.livingAreaSqft ? Math.round(l.livingAreaSqft) : undefined,
     acres: l.lotAcres != null ? Math.round(l.lotAcres * 1000) / 1000 : land?.parcel?.acres,
@@ -179,7 +194,7 @@ export function mergeHistory(a: PricePoint[] = [], b: PricePoint[] = []): PriceP
 
 /** Fields a later, thinner record (e.g. a quick pass before the land checks) must not erase. */
 const DETAIL_KEYS = [
-  "zestimate", "sqft", "acres", "dom", "floodZone", "sfha", "floodway", "slopePct", "soil", "septic",
+  "city", "zip", "homeType", "beds", "baths", "zestimate", "sqft", "acres", "dom", "floodZone", "sfha", "floodway", "slopePct", "soil", "septic",
   "epaCount", "epaNearestMi", "epaNearest", "frontage", "parcelId",
 ] as const;
 
@@ -214,38 +229,132 @@ export function prune(map: SavedMap, max = MAX_SAVED): number {
 
 export interface Filters {
   county: "all" | CountyKey;
-  type: "all" | TypeKey;
+  /** Property types to include; empty = every type (Zillow's default). */
+  types: TypeKey[];
+  /** City name, case-insensitive; "" = any. */
+  city: string;
+  /** One or more 5-digit ZIP codes separated by commas or spaces; "" = any. */
+  zip: string;
   minPrice?: number;
   maxPrice?: number;
+  /** Minimum bedrooms / bathrooms (Zillow's "1+, 2+, ..."). */
+  minBeds?: number;
+  minBaths?: number;
+  /** Lot size in acres. */
+  minLot?: number;
+  maxLot?: number;
+  /** Listed on Zillow for at most this many days. */
+  maxDom?: number;
   showStale: boolean;
 }
 
-export const DEFAULT_FILTERS: Filters = { county: "all", type: "all", showStale: false };
+export const DEFAULT_FILTERS: Filters = { county: "all", types: [], city: "", zip: "", showStale: false };
+
+const TYPE_KEYS = Object.keys(TYPE_LABELS) as TypeKey[];
+const numOrUndef = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
+
+/** Read saved filter state of any past version (the first release had a single `type`); unknown junk falls back to defaults. */
+export function normalizeFilters(raw: unknown): Filters {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const types = (Array.isArray(r.types) ? r.types : typeof r.type === "string" && r.type !== "all" ? [r.type] : []).filter(
+    (x): x is TypeKey => TYPE_KEYS.includes(x as TypeKey),
+  );
+  return {
+    county: r.county === "fayette" || r.county === "madison" ? r.county : "all",
+    types: [...new Set(types)],
+    city: typeof r.city === "string" ? r.city.slice(0, 80) : "",
+    zip: typeof r.zip === "string" ? r.zip.slice(0, 80) : "",
+    minPrice: numOrUndef(r.minPrice),
+    maxPrice: numOrUndef(r.maxPrice),
+    minBeds: numOrUndef(r.minBeds),
+    minBaths: numOrUndef(r.minBaths),
+    minLot: numOrUndef(r.minLot),
+    maxLot: numOrUndef(r.maxLot),
+    maxDom: numOrUndef(r.maxDom),
+    showStale: r.showStale === true,
+  };
+}
+
+export function zipList(zip: string): string[] {
+  return zip.split(/[\s,;]+/).map((z) => z.trim().replace(/-\d{4}$/, "")).filter((z) => /^\d{5}$/.test(z));
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+
+/** City from the record, else the second comma-separated part of the address ("107 Loch Lomond Dr, Lexington, KY 40517"). */
+export function cityOf(r: Pick<SavedListing, "city" | "address">): string | undefined {
+  if (r.city) return r.city;
+  const parts = r.address?.split(",").map((s) => s.trim());
+  return parts && parts.length >= 3 ? parts[parts.length - 2] : undefined;
+}
+
+export function zipOfRecord(r: Pick<SavedListing, "zip" | "address">): string | undefined {
+  return r.zip ?? r.address?.match(/\b(\d{5})(?:-\d{4})?\s*$/)?.[1];
+}
+
+/** Days on Zillow now: the count when last seen plus the days since. */
+export function domNow(r: Pick<SavedListing, "dom" | "lastSeen">, now: number): number | undefined {
+  return r.dom == null ? undefined : r.dom + Math.max(0, Math.floor((now - r.lastSeen) / DAY_MS));
+}
+
+/**
+ * Whether a record passes the filters other than stale. A bound on a field the record lacks (a record saved before the
+ * field existed, or a lot with no bedrooms) excludes it, the way Zillow's own bed/bath/lot filters do.
+ */
+export function matchesFilters(r: SavedListing, f: Filters, now: number): boolean {
+  if (r.score < 0) return false;
+  if (f.county !== "all" && r.county !== f.county) return false;
+  if (f.types.length && !f.types.includes(r.type)) return false;
+  if (f.city.trim()) {
+    const c = cityOf(r);
+    if (!c || norm(c) !== norm(f.city)) return false;
+  }
+  const zips = zipList(f.zip);
+  if (zips.length) {
+    const z = zipOfRecord(r);
+    if (!z || !zips.includes(z)) return false;
+  }
+  if (f.minPrice != null && r.price < f.minPrice) return false;
+  if (f.maxPrice != null && r.price > f.maxPrice) return false;
+  if (f.minBeds != null && !(r.beds != null && r.beds >= f.minBeds)) return false;
+  if (f.minBaths != null && !(r.baths != null && r.baths >= f.minBaths)) return false;
+  if (f.minLot != null && !(r.acres != null && r.acres >= f.minLot - 1e-9)) return false;
+  if (f.maxLot != null && !(r.acres != null && r.acres <= f.maxLot + 1e-9)) return false;
+  if (f.maxDom != null) {
+    const d = domNow(r, now);
+    if (d == null || d > f.maxDom) return false;
+  }
+  return true;
+}
 
 export interface Ranked {
   rows: SavedListing[];
   total: number;
   stale: number;
-  /** Records that match county/type/price but are hidden because they are stale. */
+  /** Records that match the filters but are hidden because they are stale. */
   hiddenStale: number;
 }
 
-/** Filter and rank: score desc, then gap desc, then most recently seen. */
+/** Filter and rank the whole saved dataset: score desc, then gap desc, then most recently seen. */
 export function rankSaved(map: SavedMap | SavedListing[], f: Filters, now: number): Ranked {
   const all = Array.isArray(map) ? map : Object.values(map);
-  const matches = all.filter(
-    (r) =>
-      r.score >= 0 &&
-      (f.county === "all" || r.county === f.county) &&
-      (f.type === "all" || r.type === f.type) &&
-      (f.minPrice == null || r.price >= f.minPrice) &&
-      (f.maxPrice == null || r.price <= f.maxPrice),
-  );
+  const matches = all.filter((r) => matchesFilters(r, f, now));
   const staleCount = matches.filter((r) => isStale(r, now)).length;
   const rows = matches
     .filter((r) => f.showStale || !isStale(r, now))
     .sort((a, b) => b.score - a.score || b.gap - a.gap || b.lastSeen - a.lastSeen);
   return { rows, total: all.length, stale: all.filter((r) => isStale(r, now)).length, hiddenStale: f.showStale ? 0 : staleCount };
+}
+
+/** Distinct cities in the dataset, most common first, for the city box's suggestions. */
+export function citiesIn(map: SavedMap | SavedListing[]): string[] {
+  const all = Array.isArray(map) ? map : Object.values(map);
+  const n = new Map<string, number>();
+  for (const r of all) {
+    const c = cityOf(r);
+    if (c) n.set(c, (n.get(c) ?? 0) + 1);
+  }
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([c]) => c);
 }
 
 export function ageLabel(rec: Pick<SavedListing, "lastSeen">, now: number): string {

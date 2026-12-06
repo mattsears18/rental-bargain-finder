@@ -39,6 +39,8 @@ export interface Listing {
   /** Zillow's homeType (SINGLE_FAMILY, LOT, MULTI_FAMILY, TOWNHOUSE, CONDO, MANUFACTURED, ...). */
   homeType?: string;
   daysOnMarket?: number;
+  beds?: number;
+  baths?: number;
   originalList?: number;
   priceCuts?: { amount: number; date?: string }[];
   description?: string;

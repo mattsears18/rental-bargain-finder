@@ -26,6 +26,11 @@
         <h2>Top scored properties</h2>
         <p class="muted small">Every listing Bargain Finder has scored in Fayette and Madison Counties, best first. It grows as you browse Zillow.</p>
         <div class="filters">
+          <button id="match-zillow" type="button" class="primary-sm" title="Copy the filters of the Zillow search in your open tab">Match Zillow filters</button>
+          <span class="muted small" id="match-note" role="status"></span>
+        </div>
+        <fieldset class="types" id="f-types"><legend>Property type</legend></fieldset>
+        <div class="filters">
           <label>County
             <select id="f-county">
               <option value="all">All</option>
@@ -33,9 +38,26 @@
               <option value="madison">Madison</option>
             </select>
           </label>
-          <label>Type <select id="f-type"><option value="all">All types</option></select></label>
+          <label>City <input id="f-city" list="f-city-list" type="text" placeholder="any" autocomplete="off" /></label>
+          <datalist id="f-city-list"></datalist>
+          <label>ZIP <input id="f-zip" type="text" placeholder="any" inputmode="numeric" autocomplete="off" /></label>
+        </div>
+        <div class="filters">
           <label>Min price <input id="f-min" type="number" min="0" step="5000" placeholder="any" inputmode="numeric" /></label>
           <label>Max price <input id="f-max" type="number" min="0" step="5000" placeholder="any" inputmode="numeric" /></label>
+          <label>Beds
+            <select id="f-beds"><option value="">Any</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option><option value="5">5+</option></select>
+          </label>
+          <label>Baths
+            <select id="f-baths"><option value="">Any</option><option value="1">1+</option><option value="1.5">1.5+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option></select>
+          </label>
+        </div>
+        <div class="filters">
+          <label>Lot min (acres) <input id="f-lot-min" type="number" min="0" step="0.25" placeholder="any" inputmode="decimal" /></label>
+          <label>Lot max (acres) <input id="f-lot-max" type="number" min="0" step="0.25" placeholder="any" inputmode="decimal" /></label>
+          <label>Days on Zillow
+            <select id="f-dom"><option value="">Any</option><option value="1">1 day</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="180">6 months</option><option value="360">12 months</option><option value="720">24 months</option><option value="1080">36 months</option></select>
+          </label>
         </div>
         <div class="filters">
           <label class="check"><input id="f-stale" type="checkbox" /> Show stale (not seen in 7+ days)</label>
