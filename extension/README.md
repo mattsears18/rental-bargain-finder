@@ -1,4 +1,4 @@
-# Bargain Finder 2.0.1
+# Bargain Finder 2.1.0
 
 Chrome extension (MV3, TypeScript, esbuild) for a real estate investor browsing Zillow. It answers one question about the
 listing you have open: **what is the rent-to-price ratio, and does the deal work?** Personal use only.
@@ -13,16 +13,22 @@ search). Nothing open: "Open a listing on Zillow to see its numbers."
 
 - Hero: rent-to-price ratio (big), 1% rule tag (pass ≥ 1.00%, near 0.80–0.99%, fail), est. monthly rent with its source,
   list price, FEMA flood zone, and an A–F investment grade driven by rent ratio and cash flow.
+- **5-year hold** (right under the hero): expected 5-year IRR (big) with the conservative–optimistic range, total profit,
+  equity multiple, average cash-on-cash, a profit breakdown bar (cash flow / loan paydown / appreciation), a
+  conservative / expected / optimistic table, a collapsible year-by-year table, and the appreciation inputs with their
+  source (e.g. `ZIP 40475: 10-yr 5.8%/yr, 5-yr 4.4%/yr, Zillow 1-yr forecast 1.6% → expected 4.1%`). You can set an offer
+  price and an appreciation % for the property, or an appreciation % for all properties. The model and the per-ZIP
+  appreciation data are documented in the repo's root README (`shared/`).
 - Investor numbers: monthly cash flow, cash-on-cash, cap rate, gross yield, GRM, price per sqft (and per unit for
   multi-family), cash needed (down payment + closing), max offer that hits 1%, max offer that hits a target cash flow,
   and a monthly breakdown.
 - Deal risks (that one property): flood zone, slope, EPA sites within 1 mile. Price signals: price cuts, days on market,
   list vs Zestimate. Soil and septic data are not used.
 - Assumptions (saved in the browser): down %, rate, term, closing %, tax, insurance, vacancy, management,
-  maintenance + capex, target cash flow.
+  maintenance + capex, target cash flow, rent growth, expense growth, selling costs, hold years, appreciation override, and whether to start from the Zestimate (optimistic scenario by default).
 
 **On-page card** on listing pages: rent ratio + 1% tag, est. rent + source, cash flow, cash-on-cash, cap rate, max offer
-for 1%, then the flood zone (red when high risk). Shadow DOM, re-injected after Zillow re-renders, floating fallback if
+for 1%, one line like `5-yr IRR 14% (9%–18%)`, then the flood zone (red when high risk). Shadow DOM, re-injected after Zillow re-renders, floating fallback if
 the price block is not found.
 
 **Search pages**: a small rent-ratio pill on each card (`1.04% ✓`), from data already on the page (price + Rent
@@ -46,6 +52,7 @@ It never works around Zillow's bot checks.
 ```
 npm install
 npm test            # unit tests (vitest)
+npm run sync        # copy shared/ into ../report/shared/ (a test fails if they differ)
 npm run build       # packaged/ + bargain-finder.zip (manifest at the zip root)
 npm run test:e2e    # Playwright against saved Zillow pages (headed under xvfb)
 npm run test:live-apis

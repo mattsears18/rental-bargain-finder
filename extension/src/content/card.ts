@@ -1,10 +1,10 @@
 /**
  * Compact investor card injected on Zillow /homedetails/ pages (and the listing modal), in a shadow root so Zillow's CSS
  * cannot restyle it. Re-attached when Zillow's SPA wipes the host node. Order: rent ratio + 1% tag, est. rent + source,
- * monthly cash flow, other return metrics, then the FEMA flood zone. No soil, septic or slope data here.
+ * monthly cash flow, other return metrics, the hold-period IRR line, then the FEMA flood zone. No soil, septic or slope data here.
  */
 import { ONE_PCT_LABEL } from "../lib/invest";
-import { money, pct1, signedMoney, type PropertyView } from "../lib/property";
+import { money, pct1, pctInt, signedMoney, type PropertyView } from "../lib/property";
 
 const HOST_ID = "bargain-finder-card-host";
 
@@ -89,7 +89,16 @@ export function renderInner(view: PropertyView | undefined): string {
       <span>Cap rate <b>${pct1(inv.capRate)}</b></span>
       <span>Max offer for 1% <b>${money(inv.maxOffer1Pct)}</b></span>
     </div>
+    ${irrLine(view)}
     ${flood}`;
+}
+
+function irrLine(view: PropertyView): string {
+  const r = view.returns;
+  if (!r) return "";
+  const { conservative, expected, optimistic } = r.scenarios;
+  const range = `${pctInt(conservative.irr)}–${pctInt(optimistic.irr)}`;
+  return `<div class="line irr">${r.holdYears}-yr IRR <b>${pctInt(expected.irr)}</b> <span class="muted">(${range}) · ${pctInt(r.appreciation.expected)}/yr appreciation</span></div>`;
 }
 
 function ensureHost(anchor: { parent: Element; before: Node | null; floating: boolean }): HTMLElement {

@@ -1,10 +1,17 @@
+import { underwrite, DEFAULT_DEAL_ASSUMPTIONS } from "./shared/returns.js";
+
 (() => {
   const csvUrl = "data/listings.csv";
   const metaUrl = "data/meta.json";
+  const apprUrl = "shared/appreciation.json";
+  const STORE_KEY = "rbf.assumptions.v1";
+  const COLS = 19;
 
   const state = {
     rows: [],
-    sortKey: "ratio",
+    appr: null,
+    assume: { ...DEFAULT_DEAL_ASSUMPTIONS },
+    sortKey: "irr",
     sortDir: "desc",
   };
 
@@ -135,6 +142,71 @@
     return [...new Set(rows.map((r) => r[key]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b)));
   }
 
+  // ---- 5-year hold model (same shared module as the Chrome extension) ----
+  const ASSUME_FIELDS = [
+    // [input id, assumption key]; inputs are shown in percent except years
+    ["a-down", "downPaymentPct"], ["a-rate", "interestRate"], ["a-rentg", "rentGrowth"],
+    ["a-expg", "expenseGrowth"], ["a-sell", "sellingCostPct"], ["a-hold", "holdYears"],
+  ];
+
+  function loadAssumptions() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+      for (const [, k] of ASSUME_FIELDS) if (typeof saved[k] === "number") state.assume[k] = saved[k];
+      if (typeof saved.appreciationOverride === "number") state.assume.appreciationOverride = saved.appreciationOverride;
+    } catch (_) {}
+  }
+  function saveAssumptions() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state.assume)); } catch (_) {}
+  }
+  function writeAssumptionInputs() {
+    for (const [id, k] of ASSUME_FIELDS) {
+      const v = state.assume[k];
+      $(id).value = k === "holdYears" ? v : +(v * 100).toFixed(2);
+    }
+    const o = state.assume.appreciationOverride;
+    $("a-appr").value = o == null ? "" : +(o * 100).toFixed(2);
+  }
+  function readAssumptionInputs() {
+    const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+    const limits = { downPaymentPct: [0, 1], interestRate: [0, 0.25], rentGrowth: [-0.05, 0.15], expenseGrowth: [-0.05, 0.15], sellingCostPct: [0, 0.25] };
+    for (const [id, k] of ASSUME_FIELDS) {
+      const raw = num($(id).value);
+      if (raw == null) continue;
+      if (k === "holdYears") state.assume[k] = clamp(Math.round(raw), 1, 30);
+      else state.assume[k] = clamp(raw / 100, limits[k][0], limits[k][1]);
+    }
+    const o = num($("a-appr").value);
+    state.assume.appreciationOverride = o == null ? null : clamp(o / 100, -0.05, 0.15);
+  }
+
+  function computeReturns(rows) {
+    for (const r of rows) {
+      const u = underwrite({ price: r.price, rent: r.rent, zip: r.zip }, state.assume, state.appr);
+      if (!u) { r.irr = r.cirr = r.oirr = r.profit = r.mult = r.appr = null; r.apprInfo = null; continue; }
+      const e = u.scenarios.expected;
+      r.irr = e.irr == null ? null : e.irr * 100;
+      r.cirr = u.scenarios.conservative.irr == null ? null : u.scenarios.conservative.irr * 100;
+      r.oirr = u.scenarios.optimistic.irr == null ? null : u.scenarios.optimistic.irr * 100;
+      r.profit = e.profit;
+      r.mult = e.equityMultiple;
+      r.appr = u.appreciation.expected * 100;
+      r.apprInfo = u.appreciation;
+    }
+  }
+
+  function apprTitle(a) {
+    if (!a) return "";
+    if (a.source === "override") return "Your appreciation setting";
+    const pc = (x) => (x == null ? "n/a" : (x * 100).toFixed(1) + "%/yr");
+    return a.source === "zip"
+      ? `ZIP ${a.zip}: 10-yr ${pc(a.c10)}, 5-yr ${pc(a.c5)}, Zillow 1-yr forecast ${a.f1 == null ? "n/a" : (a.f1 * 100).toFixed(1) + "%"}`
+      : "No ZIP data; long-run default";
+  }
+  const irrText = (n) => (n == null ? "—" : n.toFixed(1) + "%");
+  const multText = (n) => (n == null ? "—" : n.toFixed(2) + "×");
+  const signedMoney = (n) => (n == null ? "—" : (n < 0 ? "−" : "+") + money(Math.abs(n)));
+
   function filters() {
     return {
       county: $("f-county").value,
@@ -167,6 +239,11 @@
   }
 
   const SORT_FNS = {
+    irr: (r) => r.irr,
+    cirr: (r) => r.cirr,
+    profit: (r) => r.profit,
+    mult: (r) => r.mult,
+    appr: (r) => r.appr,
     ratio: (r) => r.ratio,
     tag: (r) => ({ pass: 3, close: 2, fail: 1, none: 0 }[r.tag]),
     address: (r) => (r.address || "").toLowerCase(),
@@ -184,7 +261,7 @@
   };
 
   function sortRows(rows) {
-    const fn = SORT_FNS[state.sortKey] || SORT_FNS.ratio;
+    const fn = SORT_FNS[state.sortKey] || SORT_FNS.irr;
     const dir = state.sortDir === "asc" ? 1 : -1;
     return rows.slice().sort((a, b) => {
       const av = fn(a), bv = fn(b);
@@ -196,6 +273,13 @@
       if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
       return String(av).localeCompare(String(bv)) * dir;
     });
+  }
+
+  function medianOf(list) {
+    if (!list.length) return null;
+    const s = list.slice().sort((a, b) => a - b);
+    const mid = Math.floor(s.length / 2);
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
   }
 
   function renderSummary(all, shown) {
@@ -211,12 +295,15 @@
     const fayette = all.filter((r) => r.county === "Fayette").length;
     const madison = all.filter((r) => r.county === "Madison").length;
     const zillowSrc = all.filter((r) => /zillow/i.test(r.source)).length;
+    const medianIrr = medianOf(all.map((r) => r.irr).filter((x) => x != null));
     const items = [
       ["Listings", all.length.toLocaleString("en-US")],
       ["Showing", shown.length.toLocaleString("en-US")],
       ["Meet 1% rule", pass.toLocaleString("en-US")],
       ["Close (0.80–0.99%)", close.toLocaleString("en-US")],
       ["Median ratio", median == null ? "—" : pct(median)],
+      [`Median ${state.assume.holdYears}-yr IRR`, irrText(medianIrr)],
+      ["IRR ≥ 10%", all.filter((r) => r.irr != null && r.irr >= 10).length.toLocaleString("en-US")],
       ["Fayette", fayette.toLocaleString("en-US")],
       ["Madison", madison.toLocaleString("en-US")],
       ["Zillow rent est.", zillowSrc.toLocaleString("en-US")],
@@ -229,7 +316,7 @@
   function renderTable(rows) {
     const tb = $("tbody");
     if (!rows.length) {
-      tb.innerHTML = `<tr><td colspan="14">No listings match these filters.</td></tr>`;
+      tb.innerHTML = `<tr><td colspan="${COLS}">No listings match these filters.</td></tr>`;
       return;
     }
     const html = rows.map((r) => {
@@ -237,7 +324,12 @@
       const addr = escapeHtml(r.address || "—");
       const link = href ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${addr}</a>` : addr;
       return `<tr>
-        <td class="ratio">${pct(r.ratio, 3)}</td>
+        <td class="ratio irr" title="${escapeAttr(`Conservative ${irrText(r.cirr)} · optimistic ${irrText(r.oirr)}`)}">${irrText(r.irr)}</td>
+        <td class="num">${irrText(r.cirr)}</td>
+        <td class="num">${signedMoney(r.profit)}</td>
+        <td class="num">${multText(r.mult)}</td>
+        <td class="num" title="${escapeAttr(apprTitle(r.apprInfo))}">${r.appr == null ? "—" : r.appr.toFixed(1) + "%"}</td>
+        <td class="num ratio">${pct(r.ratio, 3)}</td>
         <td><span class="tag ${r.tag}">${tagLabel(r.tag)}</span></td>
         <td class="address">${link}</td>
         <td>${escapeHtml(r.city)}</td>
@@ -290,6 +382,17 @@
     try { meta = await (await fetch(metaUrl)).json(); } catch (_) {}
     const text = await (await fetch(csvUrl)).text();
     state.rows = parseCsv(text).map(norm);
+    try { state.appr = await (await fetch(apprUrl)).json(); } catch (_) { state.appr = null; }
+    loadAssumptions();
+    writeAssumptionInputs();
+    computeReturns(state.rows);
+    const onAssume = () => { readAssumptionInputs(); saveAssumptions(); computeReturns(state.rows); redraw(); };
+    $("assume").addEventListener("change", onAssume);
+    $("assume").addEventListener("input", (e) => { if (e.target.tagName === "INPUT") onAssume(); });
+    $("a-reset").addEventListener("click", () => {
+      state.assume = { ...DEFAULT_DEAL_ASSUMPTIONS };
+      writeAssumptionInputs(); saveAssumptions(); computeReturns(state.rows); redraw();
+    });
     fillSelect($("f-county"), uniqueSorted(state.rows, "county"));
     fillSelect($("f-city"), uniqueSorted(state.rows, "city"));
     fillSelect($("f-type"), uniqueSorted(state.rows, "type"));
@@ -313,6 +416,6 @@
 
   main().catch((err) => {
     $("as-of").textContent = "Could not load the listings data.";
-    $("tbody").innerHTML = `<tr><td colspan="14">${escapeHtml(err.message || String(err))}</td></tr>`;
+    $("tbody").innerHTML = `<tr><td colspan="${COLS}">${escapeHtml(err.message || String(err))}</td></tr>`;
   });
 })();

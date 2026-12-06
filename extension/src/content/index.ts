@@ -1,11 +1,12 @@
 import { cardElements, ingestSearchResponse, readPage } from "./adapter";
 import { paintDetailCard, isDetailPage } from "./card";
 import { ONE_PCT_LABEL, normalizeAssumptions, quickRatio, type InvestAssumptions } from "../lib/invest";
-import { analyzeProperty, type PropertyState } from "../lib/property";
+import { analyzeProperty, OVERRIDES_KEY, type PropertyOverrides, type PropertyState } from "../lib/property";
 import type { Listing } from "../lib/types";
 
 let assumptions: InvestAssumptions = normalizeAssumptions(undefined);
 let state: PropertyState | undefined;
+let overrides: Record<string, PropertyOverrides> = {};
 
 /** Rent-ratio pill on a search card, from data already on the page (price + rent Zestimate). No network, no land checks. */
 function mountPoint(el: Element): { parent: Element; before: Node | null } {
@@ -51,7 +52,7 @@ function paintCard(current: Listing | undefined) {
     state && state.listing.key === current.key
       ? { ...state, listing: { ...state.listing, ...current } }
       : { listing: current, landState: "pending", slopeState: "pending", updatedAt: 0 };
-  paintDetailCard(analyzeProperty(s, assumptions));
+  paintDetailCard(analyzeProperty(s, assumptions, overrides[current.key]));
 }
 
 let lastSig = "";
@@ -100,8 +101,13 @@ chrome.runtime.onMessage.addListener((msg) => {
   }
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.investSettings) {
+  if (area !== "local") return;
+  if (changes.investSettings) {
     assumptions = normalizeAssumptions(changes.investSettings.newValue);
+    schedule();
+  }
+  if (changes[OVERRIDES_KEY]) {
+    overrides = (changes[OVERRIDES_KEY].newValue as typeof overrides | undefined) ?? {};
     schedule();
   }
 });
@@ -117,8 +123,11 @@ function schedule() {
 }
 
 chrome.storage.local
-  .get("investSettings")
-  .then((r) => (assumptions = normalizeAssumptions(r.investSettings)))
+  .get(["investSettings", OVERRIDES_KEY])
+  .then((r) => {
+    assumptions = normalizeAssumptions(r.investSettings);
+    overrides = (r[OVERRIDES_KEY] as typeof overrides | undefined) ?? {};
+  })
   .catch(() => undefined)
   .finally(() => tick());
 new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });

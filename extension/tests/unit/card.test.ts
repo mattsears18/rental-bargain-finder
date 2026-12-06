@@ -40,6 +40,14 @@ describe("card content", () => {
     expect(html).toContain("$210,000".replace("210", "210")); // max offer for 1% = rent / 0.01
   });
 
+  it("adds one hold-period IRR line with the conservative-optimistic range, after the return metrics and before flood", () => {
+    const html = renderInner(view({ rentZestimate: 2100, zip: "40475" }, { errors: [], epaSites: [], flood: { zone: "X", floodway: false, sfha: false } }));
+    expect(html).toMatch(/5-yr IRR <b>-?\d+%<\/b> <span class="muted">\(-?\d+%–-?\d+%\)/);
+    const order = ["Max offer for 1%", "5-yr IRR", "Flood: Zone X"].map((s) => html.indexOf(s));
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(order.every((i) => i >= 0)).toBe(true);
+  });
+
   it("shows a high-risk flood zone in red and never shows soil, septic or slope", () => {
     const html = renderInner(
       view({ rentZestimate: 1500 }, { errors: [], epaSites: [], slopePct: 22, flood: { zone: "AE", floodway: false, sfha: true }, soil: { septic: "very limited" } }),

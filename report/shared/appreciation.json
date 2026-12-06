@@ -1,0 +1,174 @@
+{
+ "generated": "2026-12-06",
+ "asOf": "2026-10-31",
+ "forecastTo": "2027-10-31",
+ "longRun": 0.035,
+ "sources": [
+  "Zillow Home Value Index (ZHVI), ZIP level, all homes (SFR+condo), smoothed seasonally adjusted: 5-yr and 10-yr CAGR to 2026-10-31",
+  "Zillow Home Value Forecast (ZHVF), ZIP level, 1-year growth to 2027-10-31",
+  "Census Population Estimates Program, county population 2020-2024 (CAGR)",
+  "Census SAIPE, county median household income 2018-2023 (CAGR; SAIPE is built from the ACS)"
+ ],
+ "counties": {
+  "21067": {
+   "name": "Fayette",
+   "popCagr": 0.0052,
+   "pop": 329437,
+   "incomeCagr": 0.0399,
+   "income": 67320
+  },
+  "21151": {
+   "name": "Madison",
+   "popCagr": 0.0173,
+   "pop": 99582,
+   "incomeCagr": 0.0475,
+   "income": 65438
+  }
+ },
+ "zips": {
+  "40385": {
+   "city": "Waco",
+   "county": "21151",
+   "zhvi": 242680,
+   "c5": 0.0354,
+   "c10": 0.0553,
+   "f1": 0.021
+  },
+  "40403": {
+   "city": "Berea",
+   "county": "21151",
+   "zhvi": 249481,
+   "c5": 0.0545,
+   "c10": 0.0686,
+   "f1": 0.017
+  },
+  "40461": {
+   "city": "Paint Lick",
+   "county": "21151",
+   "zhvi": 274873,
+   "c5": 0.0671,
+   "c10": 0.075,
+   "f1": 0.02
+  },
+  "40475": {
+   "city": "Richmond",
+   "county": "21151",
+   "zhvi": 295019,
+   "c5": 0.0442,
+   "c10": 0.0583,
+   "f1": 0.016
+  },
+  "40502": {
+   "city": "Lexington",
+   "county": "21067",
+   "zhvi": 566136,
+   "c5": 0.0734,
+   "c10": 0.0604,
+   "f1": 0.024
+  },
+  "40503": {
+   "city": "Lexington",
+   "county": "21067",
+   "zhvi": 343204,
+   "c5": 0.0556,
+   "c10": 0.0631,
+   "f1": 0.023
+  },
+  "40504": {
+   "city": "Lexington",
+   "county": "21067",
+   "zhvi": 268810,
+   "c5": 0.0699,
+   "c10": 0.0741,
+   "f1": 0.024
+  },
+  "40505": {
+   "city": "Lexington",
+   "county": "21067",
+   "zhvi": 228079,
+   "c5": 0.0666,
+   "c10": 0.0753,
+   "f1": 0.024
+  },
+  "40507": {
+   "city": "Lexington",
+   "county": "21067",
+   "zhvi": 410322,
+   "c5": 0.0694,
+   "c10": 0.051,
+   "f1": 0.018
+  },
+  "40508": {
+   "city": "Lexington",
+   "county": "21067",
+   "zhvi": 224998,
+   "c5": 0.0752,
+   "c10": 0.0745,
+   "f1": 0.028
+  },
+  "40509": {
+   "city": "Lexington",
+   "county": "21067",
+   "zhvi": 399873,
+   "c5": 0.0518,
+   "c10": 0.0608,
+   "f1": 0.02
+  },
+  "40510": {
+   "city": "Lexington",
+   "county": "21067",
+   "zhvi": 760113,
+   "c5": 0.0897,
+   "c10": 0.0771,
+   "f1": 0.022
+  },
+  "40511": {
+   "city": "Lexington",
+   "county": "21067",
+   "zhvi": 312880,
+   "c5": 0.0567,
+   "c10": 0.0714,
+   "f1": 0.021
+  },
+  "40513": {
+   "city": "Lexington",
+   "county": "21067",
+   "zhvi": 571073,
+   "c5": 0.0593,
+   "c10": 0.055,
+   "f1": 0.02
+  },
+  "40514": {
+   "city": "Lexington",
+   "county": "21067",
+   "zhvi": 369513,
+   "c5": 0.0589,
+   "c10": 0.0651,
+   "f1": 0.021
+  },
+  "40515": {
+   "city": "Lexington",
+   "county": "21067",
+   "zhvi": 378953,
+   "c5": 0.0576,
+   "c10": 0.0632,
+   "f1": 0.022
+  },
+  "40516": {
+   "city": "Lexington",
+   "county": "21067",
+   "zhvi": 339383,
+   "c5": 0.0439,
+   "c10": 0.0528,
+   "f1": 0.02
+  },
+  "40517": {
+   "city": "Lexington",
+   "county": "21067",
+   "zhvi": 252568,
+   "c5": 0.0649,
+   "c10": 0.0723,
+   "f1": 0.023
+  }
+ }
+}

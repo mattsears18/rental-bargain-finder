@@ -36,6 +36,32 @@
         <p id="flood" class="flood muted">Flood: checking…</p>
       </section>
 
+      <section id="hold" hidden>
+        <h2 id="hold-title">5-year hold</h2>
+        <div class="irr-top">
+          <div>
+            <div class="ratio-label" id="irr-label">5-yr IRR (expected)</div>
+            <div id="irr" class="irr">—</div>
+          </div>
+          <div class="irr-range" id="irr-range"></div>
+        </div>
+        <div id="hold-stats" class="stats"></div>
+        <div id="split-bar" class="split-bar" role="img" aria-label="Profit breakdown"></div>
+        <ul id="split-legend" class="legend"></ul>
+        <table id="scenarios" class="scen"></table>
+        <details class="breakdown">
+          <summary>Year-by-year (expected)</summary>
+          <div class="table-scroll"><table id="years" class="years"></table></div>
+        </details>
+        <div class="hold-inputs">
+          <label>Offer price (blank = list)<input id="offer" type="number" inputmode="numeric" min="0" step="1000" /></label>
+          <label>Appreciation %/yr (this property)<input id="appr" type="number" inputmode="decimal" step="0.1" /></label>
+        </div>
+        <p id="appr-text" class="muted small"></p>
+        <p id="hold-note" class="muted small"></p>
+        <button id="hold-reset" type="button" class="link" hidden>Use list price and ZIP appreciation</button>
+      </section>
+
       <section id="stats-section">
         <h2>Investor numbers</h2>
         <div id="stats" class="stats"></div>
@@ -52,6 +78,16 @@
           <summary>Assumptions</summary>
           <p class="muted small">Saved in this browser. Defaults are a starting point, not advice. Rent is Zillow's Rent Zestimate (per-unit rents summed for multi-family); if the page has none, the census-tract median rent is used and marked low confidence. A tax figure on the listing beats the fallback rate.</p>
           <div id="fields" class="fields"></div>
+          <div class="fields">
+            <label>Appreciation % override (all properties; blank = ZIP data)<input id="appr-global" type="number" inputmode="decimal" step="0.1" /></label>
+            <label>Start from Zestimate (instant equity)
+              <select id="zest-start">
+                <option value="optimistic">Optimistic scenario only</option>
+                <option value="all">All scenarios</option>
+                <option value="off">Never</option>
+              </select>
+            </label>
+          </div>
           <button id="reset" type="button" class="link">Reset to defaults</button>
         </details>
       </section>

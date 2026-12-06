@@ -23,6 +23,15 @@ export interface InvestAssumptions {
   closingPct: number;
   /** Monthly cash flow the "max offer for target cash flow" aims for. */
   targetCashFlow: number;
+  /** Hold-period model (shared/returns.js): rent and expense growth per year, selling costs, years held. */
+  rentGrowth: number;
+  expenseGrowth: number;
+  sellingCostPct: number;
+  holdYears: number;
+  /** Global annual appreciation override as a fraction (0.04 = 4%); null uses the ZIP data. */
+  appreciationOverride: number | null;
+  /** Which scenarios start from the Zestimate (instant equity when price < Zestimate). */
+  zestimateStart: "optimistic" | "all" | "off";
 }
 
 export const DEFAULT_ASSUMPTIONS: InvestAssumptions = {
@@ -37,6 +46,12 @@ export const DEFAULT_ASSUMPTIONS: InvestAssumptions = {
   taxRatePct: 0.009,
   closingPct: 0.03,
   targetCashFlow: 200,
+  rentGrowth: 0.03,
+  expenseGrowth: 0.03,
+  sellingCostPct: 0.07,
+  holdYears: 5,
+  appreciationOverride: null,
+  zestimateStart: "optimistic",
 };
 
 export function normalizeAssumptions(raw: unknown): InvestAssumptions {
@@ -56,6 +71,15 @@ export function normalizeAssumptions(raw: unknown): InvestAssumptions {
     taxRatePct: num(r.taxRatePct, DEFAULT_ASSUMPTIONS.taxRatePct, 0, 0.05),
     closingPct: num(r.closingPct, DEFAULT_ASSUMPTIONS.closingPct, 0, 0.1),
     targetCashFlow: num(r.targetCashFlow, DEFAULT_ASSUMPTIONS.targetCashFlow, -5000, 20000),
+    rentGrowth: num(r.rentGrowth, DEFAULT_ASSUMPTIONS.rentGrowth, -0.05, 0.15),
+    expenseGrowth: num(r.expenseGrowth, DEFAULT_ASSUMPTIONS.expenseGrowth, -0.05, 0.15),
+    sellingCostPct: num(r.sellingCostPct, DEFAULT_ASSUMPTIONS.sellingCostPct, 0, 0.2),
+    holdYears: Math.round(num(r.holdYears, DEFAULT_ASSUMPTIONS.holdYears, 1, 30)),
+    appreciationOverride:
+      typeof r.appreciationOverride === "number" && Number.isFinite(r.appreciationOverride)
+        ? Math.min(0.3, Math.max(-0.1, r.appreciationOverride))
+        : null,
+    zestimateStart: r.zestimateStart === "all" || r.zestimateStart === "off" ? r.zestimateStart : "optimistic",
   };
 }
 

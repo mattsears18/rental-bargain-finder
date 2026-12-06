@@ -55,7 +55,7 @@ thead th[aria-sort="ascending"] button::after { content: "▲"; }
 thead th[aria-sort="descending"] button::after { content: "▼"; }
 tbody td { padding: 0.5rem 0.7rem; border-top: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
 tbody tr:hover { background: #f3eee6; }
-td.num, th[data-key="ratio"] button, th[data-key="price"] button, th[data-key="rent"] button,
+td.num, th[data-key="irr"] button, th[data-key="cirr"] button, th[data-key="profit"] button, th[data-key="mult"] button, th[data-key="appr"] button, th[data-key="ratio"] button, th[data-key="price"] button, th[data-key="rent"] button,
 th[data-key="beds"] button, th[data-key="baths"] button, th[data-key="sqft"] button,
 th[data-key="yield"] button, th[data-key="dom"] button { text-align: right; }
 td.num { font-variant-numeric: tabular-nums; text-align: right; }
@@ -84,3 +84,10 @@ td.source { white-space: normal; max-width: 11rem; color: var(--muted); }
   .filters .search, .filters button[type="reset"] { flex: 1 1 100%; }
   thead th { font-size: 0.78rem; }
 }
+
+td.irr { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; color: var(--pass); }
+.assume-box { margin: 0 0 0.75rem; font-family: system-ui, sans-serif; font-size: 0.85rem; }
+.assume-box summary { cursor: pointer; color: var(--accent); font-weight: 600; margin-bottom: 0.5rem; }
+.assume-box .filters label input { min-width: 7rem; }
+.assume-box .filters button { font: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.7rem; cursor: pointer; color: var(--ink); height: 2.15rem; }
+.muted-note { color: var(--muted); margin: 0.25rem 0 0; }

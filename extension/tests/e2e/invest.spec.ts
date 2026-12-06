@@ -75,11 +75,12 @@ test("a listing page shows the investor card (ratio first, flood last, no soil/s
     .poll(async () => page.evaluate(() => document.getElementById("bargain-finder-card-host")!.shadowRoot!.textContent ?? ""), { timeout: 90_000 })
     .toMatch(/Flood: (Zone|no FEMA)/);
   const text = await page.evaluate(() => document.getElementById("bargain-finder-card-host")!.shadowRoot!.textContent ?? "");
-  const order = ["rent / price", "1% ", "Est. rent", "Cash flow", "Cash-on-cash", "Cap rate", "Max offer for 1%", "Flood:"].map((s) => text.indexOf(s));
+  const order = ["rent / price", "1% ", "Est. rent", "Cash flow", "Cash-on-cash", "Cap rate", "Max offer for 1%", "5-yr IRR", "Flood:"].map((s) => text.indexOf(s));
   expect(order.every((i) => i >= 0)).toBe(true);
   expect([...order].sort((a, b) => a - b)).toEqual(order);
   expect(text).toMatch(/\d\.\d{2}%/);
   expect(text).toMatch(/Zillow Rent Zestimate/);
+  expect(text).toMatch(/5-yr IRR \d+% \(\d+%–\d+%\)/);
   expect(text).not.toMatch(/septic|soil|slope|Bargain score|Quick/i);
   expect(await host.count()).toBe(1);
   await host.screenshot({ path: join(shots, "v2-detail-card.png") });
@@ -99,6 +100,31 @@ test("a listing page shows the investor card (ratio first, flood last, no soil/s
   for (const k of ["Monthly cash flow", "Cash-on-cash", "Cap rate", "Gross yield", "GRM", "Price / sqft", "Cash needed", "To hit 1%", "cash flow"]) {
     await expect(panel.locator("#property")).toContainText(k);
   }
+  // 5-year hold section: right under the hero, before the investor numbers
+  await expect(panel.locator("#hold")).toBeVisible();
+  await expect(panel.locator("#irr")).toHaveText(/^-?\d+\.\d%$/);
+  await expect(panel.locator("#irr-range")).toContainText("conservative");
+  await expect(panel.locator("#hold")).toContainText("Total profit");
+  await expect(panel.locator("#hold")).toContainText("Equity multiple");
+  await expect(panel.locator("#scenarios tbody tr")).toHaveCount(3);
+  await expect(panel.locator("#appr-text")).toContainText("ZIP 40503");
+  await expect(panel.locator("#appr-text")).toContainText("expected");
+  expect(await panel.locator("#split-bar span").count()).toBe(3);
+  const holdOrder = await panel.evaluate(() => {
+    const ids = ["hero", "hold", "stats-section"].map((id) => document.getElementById(id)!);
+    return ids.every((n, i) => i === 0 || !!(ids[i - 1].compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING));
+  });
+  expect(holdOrder).toBe(true);
+  // an offer price and an appreciation override change the model for this property
+  const irrBefore = (await panel.locator("#irr").textContent())!;
+  await panel.locator("#offer").fill("250000");
+  await panel.locator("#offer").dispatchEvent("change");
+  await expect.poll(async () => panel.locator("#irr").textContent()).not.toBe(irrBefore);
+  await panel.locator("#appr").fill("1");
+  await panel.locator("#appr").dispatchEvent("change");
+  await expect(panel.locator("#appr-text")).toContainText("Your appreciation setting");
+  await panel.locator("#hold-reset").click();
+  await expect(panel.locator("#appr-text")).toContainText("ZIP 40503");
   // flood shows in the hero and in Deal risks; soils/septic are gone entirely
   await expect.poll(async () => panel.locator("#flood").textContent(), { timeout: 90_000 }).toMatch(/Flood: (Zone|no FEMA)/);
   await expect(panel.locator("#risks")).toContainText("Flood zone");

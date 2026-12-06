@@ -23,7 +23,9 @@ else
 fi
 
 mkdir -p report/data
-cp "$SRC" report/data/listings.csv
+[[ "$(realpath "$SRC")" == "$(realpath report/data/listings.csv)" ]] || cp "$SRC" report/data/listings.csv
+# keep the report's copy of the shared model identical to /shared (Pages deploys only report/)
+cp shared/returns.js shared/returns.d.ts shared/appreciation.json report/shared/
 python3 - "$DATE" << 'PY'
 import json, sys
 from pathlib import Path
@@ -35,7 +37,7 @@ Path("report/data/meta.json").write_text(json.dumps({
 }, indent=2) + "\n")
 PY
 
-git add report/data/listings.csv report/data/meta.json
+git add report/data/listings.csv report/data/meta.json report/shared
 if git diff --cached --quiet; then
   echo "No changes to publish."
   exit 0

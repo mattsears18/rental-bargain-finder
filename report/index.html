@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Rent-to-price — Fayette &amp; Madison Counties, KY</title>
-  <meta name="description" content="Every active for-sale listing in Fayette and Madison Counties, Kentucky, ranked by rent-to-price ratio.">
+  <title>5-year return and rent-to-price — Fayette &amp; Madison Counties, KY</title>
+  <meta name="description" content="Every active for-sale listing in Fayette and Madison Counties, Kentucky, ranked by modeled 5-year buy-and-rent return (IRR), with the rent-to-price ratio alongside.">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="site">
     <div class="wrap">
       <p class="kicker">Investment screen</p>
-      <h1>Rent-to-price in Fayette &amp; Madison Counties</h1>
-      <p class="lede">Every active for-sale listing we could pull, with an estimated monthly rent and the rent-to-price ratio. Sort and filter here; open a property on Zillow to verify.</p>
+      <h1>Best 5-year rental investments in Fayette &amp; Madison Counties</h1>
+      <p class="lede">Every active for-sale listing we could pull, with an estimated monthly rent, the rent-to-price ratio, and a modeled 5-year buy-and-rent return that includes expected appreciation for its ZIP. Sort and filter here; open a property on Zillow to verify.</p>
       <p class="as-of" id="as-of">Loading listings…</p>
     </div>
   </header>
@@ -61,13 +61,33 @@
       <button type="reset" id="f-reset">Clear filters</button>
     </form>
 
+    <details class="assume-box">
+      <summary>Return assumptions (saved in this browser)</summary>
+      <form class="filters" id="assume" autocomplete="off" onsubmit="return false">
+        <label>Down payment (%)<input type="number" id="a-down" step="1" min="0" max="100"></label>
+        <label>Interest rate (%)<input type="number" id="a-rate" step="0.125" min="0" max="25"></label>
+        <label>Rent growth (%/yr)<input type="number" id="a-rentg" step="0.5"></label>
+        <label>Expense growth (%/yr)<input type="number" id="a-expg" step="0.5"></label>
+        <label>Selling costs (%)<input type="number" id="a-sell" step="0.5" min="0"></label>
+        <label>Hold (years)<input type="number" id="a-hold" step="1" min="1" max="30"></label>
+        <label>Appreciation override (%/yr)<input type="number" id="a-appr" step="0.5" placeholder="Use ZIP data"></label>
+        <button type="button" id="a-reset">Reset to defaults</button>
+      </form>
+      <p class="muted-note">Also assumed: 30-year loan, 3% closing, 0.9% property tax and 0.5% insurance of price, 8% vacancy, 8% management, 10% maintenance and capex. Same numbers as the Bargain Finder extension.</p>
+    </details>
+
     <p class="result-count" id="result-count"></p>
 
     <div class="table-wrap">
       <table id="table">
         <thead>
           <tr>
-            <th data-key="ratio" aria-sort="descending"><button type="button">Rent / price</button></th>
+            <th data-key="irr" aria-sort="descending"><button type="button" title="Expected-case 5-year IRR on down payment plus closing costs">5-yr IRR</button></th>
+            <th data-key="cirr"><button type="button" title="Conservative scenario: appreciation 2 points lower">Conservative IRR</button></th>
+            <th data-key="profit"><button type="button" title="Expected-case total profit over the hold">Profit</button></th>
+            <th data-key="mult"><button type="button" title="Total cash back divided by cash invested">Multiple</button></th>
+            <th data-key="appr"><button type="button" title="Expected appreciation per year used for this ZIP">Apprec. / yr</button></th>
+            <th data-key="ratio"><button type="button">Rent / price</button></th>
             <th data-key="tag"><button type="button">1% rule</button></th>
             <th data-key="address"><button type="button">Address</button></th>
             <th data-key="city"><button type="button">City</button></th>
@@ -84,7 +104,7 @@
           </tr>
         </thead>
         <tbody id="tbody">
-          <tr><td colspan="14">Loading…</td></tr>
+          <tr><td colspan="19">Loading…</td></tr>
         </tbody>
       </table>
     </div>
@@ -93,12 +113,13 @@
       <h2>About these numbers</h2>
       <ul>
         <li>Rent figures are <strong>estimates</strong>, not actual leases. Prefer rows whose source is a <strong>Zillow Rent Zestimate</strong> — that is a property-level estimate. A <strong>Redfin estimate</strong> is also property-level. <strong>ACS / Census</strong> figures are the median gross rent for that ZIP and bedroom count (sometimes multiplied for assumed units on a small multi-family), so they are rougher for any one house.</li>
+        <li>The <strong>5-year IRR</strong> models buying at list price with the down payment above, renting for the hold period, and selling at the end. Rent and expenses grow each year, the loan amortizes, and the sale price is the ZIP's expected appreciation, less selling costs and the loan balance. IRR is on cash invested (down payment plus closing). The <strong>conservative</strong> case takes 2 points per year off appreciation. Expected appreciation per ZIP blends Zillow's 10-year and 5-year home-value growth (tempered toward 3.5%), Zillow's 1-year forecast, and a small county population and income tilt; hover a value to see the inputs. It is a model with free public data, not a forecast you can bank on.</li>
         <li>The <strong>rent-to-price ratio</strong> is estimated monthly rent divided by list price. The <strong>1% rule</strong> flags a listing when that ratio is at least 1.00% (close if 0.80–0.99%). It is a quick screen, not a full underwriting — taxes, insurance, vacancy, management, maintenance, and interest can still erase the profit.</li>
         <li>Links go to the <strong>Zillow</strong> listing when we have one, otherwise to Redfin. Prices and availability change; confirm everything on the listing page before you act.</li>
         <li>This is a personal research tool for Fayette and Madison Counties, Kentucky. It is not investment, legal, or appraisal advice.</li>
       </ul>
     </section>
   </main>
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
  * no search results, no saved listings.
  */
 import { DEFAULT_ASSUMPTIONS, ONE_PCT_LABEL, normalizeAssumptions, type InvestAssumptions, type InvestResult } from "../lib/invest";
-import { analyzeProperty, curKey, money, pct1, signedMoney, type PropertyState, type PropertyView, type Row } from "../lib/property";
+import { analyzeProperty, curKey, money, OVERRIDES_KEY, pct1, pctInt, signedMoney, type PropertyOverrides, type PropertyState, type PropertyView, type ReturnsView, type Row } from "../lib/property";
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -11,8 +11,11 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 let tabId: number | undefined;
 let assumptions: InvestAssumptions = { ...DEFAULT_ASSUMPTIONS };
 let state: PropertyState | undefined;
+let overrides: Record<string, PropertyOverrides> = {};
+const analyze = () => (state ? analyzeProperty(state, assumptions, overrides[state.listing.key]) : undefined);
 
-type Field = { key: keyof InvestAssumptions; label: string; unit: "%" | "$" | "yrs"; step: string };
+type NumKey = Exclude<keyof InvestAssumptions, "appreciationOverride" | "zestimateStart">;
+type Field = { key: NumKey; label: string; unit: "%" | "$" | "yrs"; step: string };
 const FIELDS: Field[] = [
   { key: "downPaymentPct", label: "Down payment", unit: "%", step: "1" },
   { key: "interestRate", label: "Interest rate", unit: "%", step: "0.125" },
@@ -24,6 +27,10 @@ const FIELDS: Field[] = [
   { key: "managementPct", label: "Management (of rent)", unit: "%", step: "1" },
   { key: "maintenancePct", label: "Maintenance + capex (of rent)", unit: "%", step: "1" },
   { key: "targetCashFlow", label: "Target cash flow / mo", unit: "$", step: "25" },
+  { key: "rentGrowth", label: "Rent growth (per year)", unit: "%", step: "0.5" },
+  { key: "expenseGrowth", label: "Expense growth (per year)", unit: "%", step: "0.5" },
+  { key: "sellingCostPct", label: "Selling costs (of sale price)", unit: "%", step: "0.5" },
+  { key: "holdYears", label: "Hold period", unit: "yrs", step: "1" },
 ];
 const toUi = (f: Field, v: number) => (f.unit === "%" ? +(v * 100).toFixed(3) : v);
 const fromUi = (f: Field, v: number) => (f.unit === "%" ? v / 100 : v);
@@ -68,6 +75,76 @@ function renderStats(inv: InvestResult) {
     `<dt class="total">Cash flow</dt><dd class="total">${signedMoney(inv.cashFlow)}</dd>`;
 }
 
+async function saveOverrides() {
+  if (!state) return;
+  const offer = Number(el<HTMLInputElement>("offer").value);
+  const appr = el<HTMLInputElement>("appr").value.trim();
+  const next: PropertyOverrides = {};
+  if (Number.isFinite(offer) && offer > 0) next.offer = offer;
+  if (appr !== "" && Number.isFinite(Number(appr))) next.appreciation = Number(appr) / 100;
+  if (next.offer == null && next.appreciation == null) delete overrides[state.listing.key];
+  else overrides[state.listing.key] = next;
+  await chrome.storage.local.set({ [OVERRIDES_KEY]: overrides });
+}
+
+const SCEN: { key: "conservative" | "expected" | "optimistic"; label: string }[] = [
+  { key: "conservative", label: "Conservative" },
+  { key: "expected", label: "Expected" },
+  { key: "optimistic", label: "Optimistic" },
+];
+
+function renderHold(r: ReturnsView | undefined, st: PropertyState) {
+  const sec = el("hold");
+  sec.hidden = !r;
+  if (!r) return;
+  const { conservative, expected, optimistic } = r.scenarios;
+  el("hold-title").textContent = `${r.holdYears}-year hold`;
+  el("irr-label").textContent = `${r.holdYears}-yr IRR (expected)`;
+  const irr = el("irr");
+  irr.textContent = pct1(expected.irr);
+  irr.className = `irr ${(expected.irr ?? 0) < 0 ? "neg" : ""}`;
+  el("irr-range").innerHTML = `<b>${pct1(conservative.irr)}</b> conservative<br /><b>${pct1(optimistic.irr)}</b> optimistic`;
+  el("hold-stats").innerHTML = [
+    stat("Total profit", signedMoney(expected.profit), { tone: expected.profit >= 0 ? "pos" : "neg", sub: `${signedMoney(conservative.profit)} to ${signedMoney(optimistic.profit)}` }),
+    stat("Equity multiple", `${(expected.equityMultiple ?? 0).toFixed(2)}x`, { sub: `${(conservative.equityMultiple ?? 0).toFixed(2)}x to ${(optimistic.equityMultiple ?? 0).toFixed(2)}x` }),
+    stat("Avg cash-on-cash / yr", pct1(expected.avgCashOnCash)),
+    stat("Cash invested", money(expected.cashInvested), { sub: `${money(expected.downPayment)} down + ${money(expected.closing)} closing` }),
+  ].join("");
+  const s = expected.split;
+  const parts = [
+    { cls: "seg-cf", label: "Cash flow", v: s.cashFlow },
+    { cls: "seg-pay", label: "Loan paydown", v: s.paydown },
+    { cls: "seg-app", label: "Appreciation", v: s.appreciation },
+  ];
+  const total = parts.reduce((a, p) => a + Math.max(0, p.v), 0) || 1;
+  el("split-bar").innerHTML = parts.map((p) => `<span class="${p.cls}" style="width:${(Math.max(0, p.v) / total) * 100}%" title="${esc(p.label)}: ${signedMoney(p.v)}"></span>`).join("");
+  el("split-legend").innerHTML =
+    parts.map((p) => `<li><i class="${p.cls}"></i>${esc(p.label)} ${signedMoney(p.v)}</li>`).join("") +
+    `<li class="muted">less closing + selling costs −${money(s.costs).replace("$", "$")}</li>`;
+  el("scenarios").innerHTML =
+    `<thead><tr><th></th><th>Apprec.</th><th>IRR</th><th>Profit</th><th>Multiple</th></tr></thead><tbody>` +
+    SCEN.map(({ key, label }) => {
+      const x = r.scenarios[key];
+      return `<tr class="${key === "expected" ? "cur" : ""}"><td>${label}${x.instantEquity > 0 ? ` <span class="muted" title="Starts from the Zestimate: ${money(x.instantEquity)} instant equity">+eq</span>` : ""}</td><td>${pct1(x.appreciation)}</td><td>${pct1(x.irr)}</td><td>${signedMoney(x.profit)}</td><td>${(x.equityMultiple ?? 0).toFixed(2)}x</td></tr>`;
+    }).join("") +
+    `</tbody>`;
+  el("years").innerHTML =
+    `<thead><tr><th>Yr</th><th>Rent</th><th>Cash flow</th><th>Loan</th><th>Value</th><th>Equity</th></tr></thead><tbody>` +
+    expected.years.map((y) => `<tr><td>${y.year}</td><td>${money(y.rent)}</td><td>${signedMoney(y.cashFlow)}</td><td>${money(y.balance)}</td><td>${money(y.value)}</td><td>${money(y.equity)}</td></tr>`).join("") +
+    `<tr><td colspan="6" class="muted">Sale in year ${r.holdYears}: ${money(expected.exit.value)} − ${money(expected.exit.selling)} selling costs − ${money(expected.exit.balance)} loan = ${money(expected.exit.netProceeds)} to you</td></tr></tbody>`;
+  const key = st.listing.key;
+  const ov = overrides[key];
+  const offer = el<HTMLInputElement>("offer");
+  const appr = el<HTMLInputElement>("appr");
+  if (document.activeElement !== offer) offer.value = ov?.offer ? String(ov.offer) : "";
+  offer.placeholder = money(st.listing.listPrice);
+  if (document.activeElement !== appr) appr.value = ov?.appreciation != null ? String(+(ov.appreciation * 100).toFixed(3)) : "";
+  appr.placeholder = `${(r.appreciation.expected * 100).toFixed(1)}`;
+  el("appr-text").textContent = `${r.appreciation.text}. Scenarios: ${pct1(r.appreciation.conservative)} / ${pct1(r.appreciation.expected)} / ${pct1(r.appreciation.optimistic)} a year.`;
+  el("hold-note").textContent = `Buy at ${money(r.purchasePrice)}${r.offerSet ? " (your offer)" : " (list)"}, rent and expenses grow, sell in year ${r.holdYears} after selling costs. A model, not a forecast.`;
+  el("hold-reset").hidden = !(ov?.offer || ov?.appreciation != null);
+}
+
 function render(view: PropertyView | undefined, st: PropertyState | undefined) {
   el("empty").hidden = !!view;
   el("property").hidden = !view;
@@ -106,10 +183,12 @@ function render(view: PropertyView | undefined, st: PropertyState | undefined) {
     note.hidden = view.landPending;
     note.textContent = l.listPrice ? "Zillow shows no Rent Zestimate or unit rents for this listing, so there is no rent ratio." : "No list price on this page.";
     el("stats-section").hidden = true;
+    renderHold(undefined, st);
   }
   const fl = el("flood");
   fl.textContent = `Flood: ${view.flood.text}`;
   fl.className = `flood ${view.flood.tone}`;
+  renderHold(view.returns, st);
   el("risks").innerHTML = rowsHtml(view.risks);
   const unavailable = st.land?.unavailable ?? [];
   el("risk-note").textContent = unavailable.length ? `Could not check: ${unavailable.join(", ")}.` : "";
@@ -127,7 +206,7 @@ async function refresh() {
     const got = await chrome.storage.session.get(curKey(tabId)).catch(() => ({}) as Record<string, unknown>);
     state = got[curKey(tabId)] as PropertyState | undefined;
   }
-  render(state ? analyzeProperty(state, assumptions) : undefined, state);
+  render(analyze(), state);
 }
 
 // ---------- assumptions ----------
@@ -138,8 +217,20 @@ function buildFields() {
   for (const input of document.querySelectorAll<HTMLInputElement>("#fields input")) {
     input.addEventListener("change", () => void saveFields());
   }
+  el("appr-global").addEventListener("change", () => void saveFields());
+  el("zest-start").addEventListener("change", () => void saveFields());
+  el("offer").addEventListener("change", () => void saveOverrides());
+  el("appr").addEventListener("change", () => void saveOverrides());
+  el("hold-reset").addEventListener("click", () => {
+    if (!state) return;
+    delete overrides[state.listing.key];
+    void chrome.storage.local.set({ [OVERRIDES_KEY]: overrides });
+  });
 }
 function showFields() {
+  const g = el<HTMLInputElement>("appr-global");
+  if (document.activeElement !== g) g.value = assumptions.appreciationOverride == null ? "" : String(+(assumptions.appreciationOverride * 100).toFixed(3));
+  el<HTMLSelectElement>("zest-start").value = assumptions.zestimateStart;
   for (const input of document.querySelectorAll<HTMLInputElement>("#fields input")) {
     if (document.activeElement === input) continue;
     const f = FIELDS.find((x) => x.key === input.dataset.key)!;
@@ -147,7 +238,10 @@ function showFields() {
   }
 }
 async function saveFields() {
-  const next: Record<string, number> = { ...assumptions };
+  const next: Record<string, unknown> = { ...assumptions };
+  const g = el<HTMLInputElement>("appr-global").value.trim();
+  next.appreciationOverride = g !== "" && Number.isFinite(Number(g)) ? Number(g) / 100 : null;
+  next.zestimateStart = el<HTMLSelectElement>("zest-start").value;
   for (const input of document.querySelectorAll<HTMLInputElement>("#fields input")) {
     const f = FIELDS.find((x) => x.key === input.dataset.key)!;
     const n = Number(input.value);
@@ -156,14 +250,14 @@ async function saveFields() {
   assumptions = normalizeAssumptions(next);
   await chrome.storage.local.set({ investSettings: assumptions });
   showFields();
-  render(state ? analyzeProperty(state, assumptions) : undefined, state);
+  render(analyze(), state);
 }
 
 el("reset").addEventListener("click", async () => {
   assumptions = { ...DEFAULT_ASSUMPTIONS };
   await chrome.storage.local.set({ investSettings: assumptions });
   showFields();
-  render(state ? analyzeProperty(state, assumptions) : undefined, state);
+  render(analyze(), state);
 });
 el("retry").addEventListener("click", () => {
   if (tabId != null) void chrome.runtime.sendMessage({ type: "RETRY_LAND", tabId }).catch(() => undefined);
@@ -173,11 +267,15 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.investSettings) {
     assumptions = normalizeAssumptions(changes.investSettings.newValue);
     showFields();
-    render(state ? analyzeProperty(state, assumptions) : undefined, state);
+    render(analyze(), state);
+  }
+  if (area === "local" && changes[OVERRIDES_KEY]) {
+    overrides = (changes[OVERRIDES_KEY].newValue as typeof overrides | undefined) ?? {};
+    render(analyze(), state);
   }
   if (area === "session" && tabId != null && changes[curKey(tabId)]) {
     state = changes[curKey(tabId)].newValue as PropertyState | undefined;
-    render(state ? analyzeProperty(state, assumptions) : undefined, state);
+    render(analyze(), state);
   }
 });
 chrome.tabs.onActivated.addListener(() => void refresh());
@@ -187,8 +285,9 @@ chrome.tabs.onUpdated.addListener((id, info) => {
 chrome.windows?.onFocusChanged.addListener(() => void refresh());
 
 buildFields();
-void chrome.storage.local.get("investSettings").then((r) => {
+void chrome.storage.local.get(["investSettings", OVERRIDES_KEY]).then((r) => {
   assumptions = normalizeAssumptions(r.investSettings);
+  overrides = (r[OVERRIDES_KEY] as typeof overrides | undefined) ?? {};
   showFields();
   return refresh();
 });

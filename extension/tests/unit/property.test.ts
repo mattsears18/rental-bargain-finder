@@ -47,3 +47,44 @@ describe("analyzeProperty", () => {
     expect(z.invest?.ratioPct).toBe("1.00%");
   });
 });
+
+describe("hold-period returns", () => {
+  const st = (over: object = {}) => ({
+    listing: { key: "k", listPrice: 150_000, rentZestimate: 1500, zip: "40475", zestimate: 165_000, ...over },
+    land: { errors: [], epaSites: [] },
+    landState: "done" as const,
+    slopeState: "done" as const,
+    updatedAt: 0,
+  });
+
+  it("models three scenarios from rent, ZIP appreciation and the shared assumptions", () => {
+    const v = analyzeProperty(st(), undefined);
+    const r = v.returns!;
+    expect(r.holdYears).toBe(5);
+    expect(r.appreciation.source).toBe("zip");
+    expect(r.appreciation.zip).toBe("40475");
+    expect(r.purchasePrice).toBe(150_000);
+    expect(r.scenarios.conservative.irr!).toBeLessThan(r.scenarios.expected.irr!);
+    expect(r.scenarios.expected.irr!).toBeLessThan(r.scenarios.optimistic.irr!);
+    expect(r.scenarios.optimistic.instantEquity).toBe(15_000); // Zestimate start only in the optimistic case
+    expect(r.scenarios.expected.instantEquity).toBe(0);
+    expect(r.scenarios.expected.years).toHaveLength(5);
+  });
+
+  it("an offer price and a per-property appreciation override change the model, and no rent means no returns", () => {
+    const base = analyzeProperty(st(), undefined).returns!;
+    const offer = analyzeProperty(st(), undefined, { offer: 120_000, appreciation: 0.01 }).returns!;
+    expect(offer.offerSet).toBe(true);
+    expect(offer.purchasePrice).toBe(120_000);
+    expect(offer.appreciation).toMatchObject({ source: "override", expected: 0.01 });
+    expect(offer.scenarios.expected.cashInvested).toBeLessThan(base.scenarios.expected.cashInvested);
+    expect(analyzeProperty(st({ rentZestimate: undefined }), undefined).returns).toBeUndefined();
+  });
+
+  it("reads the ZIP from the address when the listing has no zip field, and honors the global override", () => {
+    const v = analyzeProperty(st({ zip: undefined, address: "1 Main St, Lexington, KY 40503" }), { appreciationOverride: 0.05 });
+    expect(v.returns!.appreciation).toMatchObject({ source: "override", expected: 0.05 });
+    const z = analyzeProperty(st({ zip: undefined, address: "1 Main St, Lexington, KY 40503" }), undefined);
+    expect(z.returns!.appreciation.zip).toBe("40503");
+  });
+});

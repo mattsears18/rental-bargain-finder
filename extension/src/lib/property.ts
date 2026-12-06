@@ -2,7 +2,9 @@
  * The one property open on Zillow: what the service worker knows about it (PropertyState) and the numbers the side
  * panel and the on-page card show (analyzeProperty). Pure, so the panel, the card and the tests share one definition.
  */
-import { scoreInvest, type InvestAssumptions, type InvestResult } from "./invest";
+import { appreciationFor, modelScenarios, type Appreciation, type AppreciationData, type ReturnResult } from "../../../shared/returns.js";
+import appreciationData from "../../../shared/appreciation.json";
+import { normalizeAssumptions, scoreInvest, type InvestAssumptions, type InvestResult } from "./invest";
 import type { LandCheck, Listing } from "./types";
 
 /** storage.session key the side panel reads for a tab's open property. */
@@ -34,6 +36,30 @@ export interface PropertyView {
   /** FEMA flood zone, always shown (the on-page card shows this and no other land data). */
   flood: { text: string; tone: Tone };
   landPending: boolean;
+  /** Hold-period (default 5-year) buy-and-rent returns, three scenarios; needs a rent estimate. */
+  returns?: ReturnsView;
+}
+
+export interface ReturnsView {
+  scenarios: { conservative: ReturnResult; expected: ReturnResult; optimistic: ReturnResult };
+  appreciation: Appreciation;
+  /** Purchase price used for the model (the offer if set, else the list price). */
+  purchasePrice: number;
+  offerSet: boolean;
+  holdYears: number;
+}
+
+/** Per-property settings the user can change in the panel. Prices in dollars, appreciation as a fraction. */
+export interface PropertyOverrides {
+  offer?: number;
+  appreciation?: number;
+}
+export const OVERRIDES_KEY = "propOverrides";
+
+function zipOf(l: Listing): string | undefined {
+  if (l.zip && /^\d{5}/.test(l.zip)) return l.zip.slice(0, 5);
+  const m = l.address?.match(/\b(\d{5})(?:-\d{4})?\b(?!.*\b\d{5}\b)/);
+  return m?.[1];
 }
 
 const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
@@ -94,7 +120,7 @@ export function signalRows(l: Listing): Row[] {
   return rows;
 }
 
-export function analyzeProperty(state: PropertyState, assumptions: Partial<InvestAssumptions> | undefined): PropertyView {
+export function analyzeProperty(state: PropertyState, assumptions: Partial<InvestAssumptions> | undefined, overrides?: PropertyOverrides): PropertyView {
   const l = state.listing;
   const invest = l.listPrice
     ? scoreInvest({
@@ -113,9 +139,41 @@ export function analyzeProperty(state: PropertyState, assumptions: Partial<Inves
   const landPending = state.landState !== "done";
   const risks = riskRows(state.land, landPending, state.slopeState !== "done");
   const flood = floodOrPending(state.land, landPending);
-  return { listing: l, invest, risks, signals: signalRows(l), flood, landPending };
+  const returns = invest ? returnsView(l, invest, assumptions, overrides) : undefined;
+  return { listing: l, invest, risks, signals: signalRows(l), flood, landPending, returns };
 }
 
-export const money = (n: number | undefined) => (n == null || !Number.isFinite(n) ? "—" : usd(n));
-export const signedMoney = (n: number | undefined) => (n == null || !Number.isFinite(n) ? "—" : `${n < 0 ? "−" : n > 0 ? "+" : ""}$${Math.abs(Math.round(n)).toLocaleString("en-US")}`);
-export const pct1 = (n: number | undefined) => (n == null || !Number.isFinite(n) ? "—" : `${n < 0 ? "−" : ""}${Math.abs(n * 100).toFixed(1)}%`);
+function returnsView(l: Listing, inv: InvestResult, raw: Partial<InvestAssumptions> | undefined, overrides: PropertyOverrides | undefined): ReturnsView {
+  const a = normalizeAssumptions(raw);
+  const offerSet = !!(overrides?.offer && overrides.offer > 0);
+  const price = offerSet ? overrides!.offer! : inv.listPrice;
+  const apprOverride = overrides?.appreciation ?? a.appreciationOverride;
+  const appreciation = appreciationFor(appreciationData as AppreciationData, zipOf(l), apprOverride);
+  const scenarios = modelScenarios(
+    {
+      price,
+      rentMonthly: inv.rent,
+      taxAnnual: inv.taxMonthly * 12, // property tax follows the assessment, not the offer
+      insuranceAnnual: price * a.insurancePct,
+      vacancyPct: a.vacancyPct,
+      managementPct: a.managementPct,
+      maintenancePct: a.maintenancePct,
+      downPaymentPct: a.downPaymentPct,
+      interestRate: a.interestRate,
+      loanYears: a.loanYears,
+      closingPct: a.closingPct,
+      rentGrowth: a.rentGrowth,
+      expenseGrowth: a.expenseGrowth,
+      sellingCostPct: a.sellingCostPct,
+      holdYears: a.holdYears,
+    },
+    appreciation,
+    { zestimate: l.zestimate, zestimateStart: a.zestimateStart },
+  );
+  return { scenarios, appreciation, purchasePrice: price, offerSet, holdYears: a.holdYears };
+}
+
+export const money = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : usd(n));
+export const signedMoney = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : `${n < 0 ? "−" : n > 0 ? "+" : ""}$${Math.abs(Math.round(n)).toLocaleString("en-US")}`);
+export const pctInt = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : `${n < 0 ? "−" : ""}${Math.abs(n * 100).toFixed(0)}%`);
+export const pct1 = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : `${n < 0 ? "−" : ""}${Math.abs(n * 100).toFixed(1)}%`);
