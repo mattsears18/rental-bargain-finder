@@ -1,4 +1,5 @@
 import { cardElements, ingestSearchResponse, readPage, type PageSnapshot } from "./adapter";
+import { displayBadge, isProvisional, QUICK_TOOLTIP } from "../lib/score-label";
 
 type ScoreMap = Record<string, { badge: string; score: number; final?: boolean }>;
 
@@ -35,12 +36,13 @@ function paint() {
       parent.insertBefore(badge, before);
     }
     if (hit) {
-      if (badge.textContent !== hit.badge) badge.textContent = hit.badge;
-      badge.dataset.tone = tone(hit.score);
+      const text = displayBadge(hit);
+      if (badge.textContent !== text) badge.textContent = text;
+      badge.dataset.tone = isProvisional(hit) ? "wait" : tone(hit.score);
       badge.dataset.state = hit.score < 0 ? "nodata" : "scored";
-      // Provisional until land and slope checks finish: dimmed with a "checking…" tail (see badges.css).
-      badge.dataset.final = hit.final === false ? "0" : "1";
-      badge.title = hit.final === false ? "Provisional score: flood, soils, parcel and slope checks are still running" : "";
+      // Quick/provisional until land and slope checks finish: hollow "~N Quick" badge (see badges.css).
+      badge.dataset.final = isProvisional(hit) ? "0" : "1";
+      badge.title = isProvisional(hit) ? QUICK_TOOLTIP : "";
     } else if (!badge.textContent) {
       badge.textContent = "Scoring…";
       badge.dataset.tone = "wait";

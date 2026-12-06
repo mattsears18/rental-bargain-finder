@@ -2,6 +2,7 @@ import type { Analysis } from "../background/sw";
 import type { BargainScore, Listing } from "../lib/types";
 import { parseImport, toCsv, toJson } from "../lib/export";
 import { filtersFromZillowUrl } from "../lib/zillow-filters";
+import { compareScores, displayBadge, isProvisional, QUICK_TOOLTIP, shortScoreLabel } from "../lib/score-label";
 import { progressFraction, progressMessage, type ProgressStats } from "./progress";
 import {
   DEFAULT_FILTERS,
@@ -55,12 +56,15 @@ function render(analysis?: Analysis) {
   const s = analysis.score;
   const ring = document.getElementById("ring")!;
   const scoring = !s && !analysis.scoreError && analysis.landState !== "done";
-  ring.textContent = s ? String(s.score) : "—";
   const provisional = !!s && !(analysis.landState === "done" && analysis.slopeState !== "pending");
-  ring.className = `ring ${scoring ? "pending" : `${tone(s?.score)}${provisional ? " prov" : ""}`}`;
+  ring.textContent = s ? shortScoreLabel(s.score, !provisional) : "—";
+  ring.className = `ring ${scoring ? "pending" : `${provisional ? "prov" : tone(s?.score)}`}`;
+  ring.title = provisional ? QUICK_TOOLTIP : "";
+  const ringLabel = document.getElementById("ring-label")!;
+  ringLabel.hidden = !provisional;
   document.getElementById("address")!.textContent = analysis.listing.address ?? "This listing";
   document.getElementById("confidence")!.textContent = s
-    ? `${provisional ? "Provisional · checks running · " : ""}${s.confidence} confidence · ${analysis.compsCount ? `${analysis.compsCount} comps (${analysis.compsPrimary === "fayette-pva" ? "Fayette PVA sales" : "sold homes on this page"})` : "no nearby sale comps · based on Zestimate and area baseline"}`
+    ? `${provisional ? "Quick score · price and expected value only · checks still running · " : ""}${s.confidence} confidence · ${analysis.compsCount ? `${analysis.compsCount} comps (${analysis.compsPrimary === "fayette-pva" ? "Fayette PVA sales" : "sold homes on this page"})` : "no nearby sale comps · based on Zestimate and area baseline"}`
     : analysis.scoreError ?? "Waiting for a score";
   document.getElementById("reason")!.textContent = s?.reason ?? "";
   const p = s?.parts.expected;
@@ -179,16 +183,20 @@ function renderMap(
     const sc = raw != null && raw >= 0 ? raw : undefined;
     bounds.push([l.lat, l.lon]);
     if (sc != null) scoredCount++;
-    pts.push([l.lat, l.lon, sc != null ? Math.max(0.15, sc / 100) : 0.15]);
+    const quick = isProvisional(scoreMap[l.key]);
+    pts.push([l.lat, l.lon, sc != null ? Math.max(0.15, (quick ? sc * 0.4 : sc) / 100) : 0.15]);
     const m = L.circleMarker([l.lat, l.lon], {
       radius: l.key === currentKey ? 10 : 7,
-      color: colorFor(sc),
-      fillColor: colorFor(sc),
-      fillOpacity: 0.85,
-      weight: l.key === currentKey ? 3 : 1,
+      color: quick ? "#3c4043" : colorFor(sc),
+      fillColor: quick ? "#fff" : colorFor(sc),
+      fillOpacity: quick ? 0.12 : 0.85,
+      weight: quick ? (l.key === currentKey ? 4 : 3) : l.key === currentKey ? 3 : 1,
+      dashArray: quick ? "4 3" : undefined,
     });
+    const hit = scoreMap[l.key];
+    const scoreText = hit ? displayBadge({ badge: hit.badge || String(hit.score), score: hit.score, final: hit.final }) : "";
     m.bindPopup(
-      `<strong>${l.url ? `<a href="${escapeHtml(l.url)}" target="_blank" rel="noreferrer">${escapeHtml(l.address ?? "Listing")}</a>` : escapeHtml(l.address ?? "Listing")}</strong><br>${l.listPrice ? l.listPrice.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }) : ""} ${escapeHtml(scoreMap[l.key]?.badge ?? "")}`,
+      `<strong>${l.url ? `<a href="${escapeHtml(l.url)}" target="_blank" rel="noreferrer">${escapeHtml(l.address ?? "Listing")}</a>` : escapeHtml(l.address ?? "Listing")}</strong><br>${l.listPrice ? l.listPrice.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }) : ""} ${escapeHtml(scoreText)}`,
     );
     pins.addLayer(m);
   }
@@ -233,13 +241,14 @@ function renderTop(listings: Listing[], scoreMap: ScoreMap, stats?: { total: num
     : "";
   const ranked = listings
     .filter((l) => (scoreMap[l.key]?.score ?? -1) >= 0)
-    .sort((a, b) => scoreMap[b.key].score - scoreMap[a.key].score)
+    .sort((a, b) => compareScores(scoreMap[a.key], scoreMap[b.key]))
     .slice(0, 8);
   document.getElementById("top-list")!.innerHTML = ranked
-    .map(
-      (l) =>
-        `<li><span class="pill ${tone(scoreMap[l.key].score)}${scoreMap[l.key].final === false ? " prov" : ""}">${scoreMap[l.key].score}</span> <a href="${l.url ?? "#"}" target="_blank" rel="noreferrer">${escapeHtml(l.address ?? "Listing")}</a> <span class="muted">${money(l.listPrice)}</span></li>`,
-    )
+    .map((l) => {
+      const hit = scoreMap[l.key];
+      const quick = isProvisional(hit);
+      return `<li><span class="pill ${quick ? "prov" : tone(hit.score)}" title="${quick ? escapeHtml(QUICK_TOOLTIP) : ""}">${shortScoreLabel(hit.score, !quick)}</span>${quick ? ` <span class="tag quick" title="${escapeHtml(QUICK_TOOLTIP)}">Quick</span>` : ""} <a href="${l.url ?? "#"}" target="_blank" rel="noreferrer">${escapeHtml(l.address ?? "Listing")}</a> <span class="muted">${money(l.listPrice)}</span></li>`;
+    })
     .join("");
 }
 
@@ -296,13 +305,13 @@ function detailLine(r: SavedListing, now: number): string {
 function rowHtml(r: SavedListing, now: number) {
   const stale = isStale(r, now);
   const tags = [
-    !r.final ? `<span class="tag" title="Flood, soils, parcel and slope checks have not all finished yet">provisional</span>` : "",
+    !r.final ? `<span class="tag quick" title="${escapeHtml(QUICK_TOOLTIP)}">Quick</span>` : "",
     stale ? `<span class="tag">stale · ${ageLabel(r, now)}</span>` : "",
     r.status ? `<span class="tag">${escapeHtml(r.status.replace(/_/g, " ").toLowerCase())}</span>` : "",
     r.confidence === "low" ? `<span class="tag">low confidence</span>` : "",
   ].join("");
   return `<li class="trow${r.final ? "" : " prov"}${stale ? " stale" : ""}" data-key="${escapeHtml(r.key)}">
-    <span class="pill ${tone(r.score)}${r.final ? "" : " prov"}">${r.score}</span>
+    <span class="pill ${r.final ? tone(r.score) : "prov"}" title="${r.final ? "" : escapeHtml(QUICK_TOOLTIP)}">${shortScoreLabel(r.score, r.final)}</span>
     <div>
       <a href="${escapeHtml(r.url)}" target="_blank" rel="noreferrer">${escapeHtml(r.address ?? "Listing")}</a>
       <div class="tmeta">${r.county === "fayette" ? "Fayette" : "Madison"} · ${TYPE_LABELS[r.type]} · ${moneyShort(r.price)} · ${gapText(r.gap)}</div>

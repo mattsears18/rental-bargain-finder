@@ -27,9 +27,11 @@ async function open(url: string, file: string): Promise<Page> {
 const rows = (p: Page) =>
   p.evaluate(() =>
     [...document.querySelectorAll("#top-rows .trow")].map((r) => ({
-      score: Number(r.querySelector(".pill")?.textContent),
+      score: Number((r.querySelector(".pill")?.textContent ?? "").replace("~", "")),
+      pill: r.querySelector(".pill")?.textContent ?? "",
       meta: r.querySelector(".tmeta")?.textContent ?? "",
       detail: r.querySelector(".tdetail")?.textContent ?? "",
+      tags: [...r.querySelectorAll(".tag")].map((x) => x.textContent ?? ""),
     })),
   );
 const num = (s: string, re: RegExp) => Number(s.match(re)?.[1]);
@@ -108,8 +110,12 @@ test("filters search the whole saved dataset; Match Zillow filters copies the se
     expect(price).toBeLessThanOrEqual(600_000);
     expect(num(r.detail, /(\d+) bd/)).toBeGreaterThanOrEqual(2);
   }
-  const scores = matched.map((r) => r.score);
-  expect(scores).toEqual([...scores].sort((a, b) => b - a));
+  const finals = matched.filter((r) => !r.tags.includes("Quick"));
+  const quicks = matched.filter((r) => r.tags.includes("Quick"));
+  const desc = (xs: number[]) => expect(xs).toEqual([...xs].sort((a, b) => b - a));
+  desc(finals.map((r) => r.score));
+  desc(quicks.map((r) => r.score));
+  for (const r of quicks) expect(r.pill).toMatch(/^~/);
   await panel.screenshot({ path: join(shots, "filters-match-zillow.png") });
 
   // 4. The filter state is saved across a panel reload

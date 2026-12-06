@@ -58,7 +58,7 @@ async function openPanel(init?: () => void): Promise<Page> {
 const rowsOf = (panel: Page) =>
   panel.evaluate(() =>
     [...document.querySelectorAll("#top-rows .trow")].map((r) => ({
-      score: Number(r.querySelector(".pill")?.textContent),
+      score: Number((r.querySelector(".pill")?.textContent ?? "").replace("~", "")),
       meta: r.querySelector(".tmeta")?.textContent ?? "",
       cls: r.className,
       tags: [...r.querySelectorAll(".tag")].map((t) => t.textContent ?? ""),
@@ -69,7 +69,7 @@ const priceOf = (meta: string) => Number(meta.split("·")[2].replace(/[^0-9]/g, 
 
 let lexFinal: Record<string, string> = {};
 
-test("badges are provisional (dimmed, 'checking…') until land checks finish, then final", async () => {
+test("badges are clearly Quick ('~N Quick', hollow, checking…) until land checks finish, then final", async () => {
   test.setTimeout(420_000);
   const page = await open("https://www.zillow.com/lexington-ky/", "lexington-search.html");
   let sawProvisional = false;
@@ -81,11 +81,24 @@ test("badges are provisional (dimmed, 'checking…') until land checks finish, t
       const css = await page.evaluate(() => {
         const el = document.querySelector(".bf-badge[data-final='0']") as HTMLElement;
         const cs = getComputedStyle(el);
-        return { opacity: cs.opacity, borderStyle: cs.borderStyle, after: getComputedStyle(el, "::after").content };
+        return {
+          text: el.textContent ?? "",
+          title: el.title,
+          opacity: cs.opacity,
+          borderStyle: cs.borderStyle,
+          background: cs.backgroundColor,
+          after: getComputedStyle(el, "::after").content,
+          before: getComputedStyle(el, "::before").content,
+        };
       });
-      expect(Number(css.opacity)).toBeLessThan(0.9);
+      expect(css.text).toMatch(/^~\d+ Quick$/);
+      expect(css.title).toMatch(/price and expected value only/i);
+      expect(css.title).toMatch(/will change/i);
+      expect(Number(css.opacity)).toBeGreaterThan(0.95);
       expect(css.borderStyle).toBe("dashed");
+      expect(css.background).toMatch(/rgb\(255,\s*255,\s*255\)|#fff/i);
       expect(css.after).toContain("checking");
+      expect(css.before).not.toBe("none");
       const badge = page.locator(".bf-badge[data-final='0']").first();
       await badge.scrollIntoViewIfNeeded();
       const box = await badge.boundingBox();
@@ -95,13 +108,17 @@ test("badges are provisional (dimmed, 'checking…') until land checks finish, t
   }
   expect(sawProvisional, "a provisional badge was shown before the land checks finished").toBe(true);
 
-  // Every on-screen card ends up final (solid, no 'checking…') once its land and slope checks are done or have failed.
+  // Every on-screen card ends up final (solid color, no 'Quick' or 'checking…') once its land and slope checks are done or have failed.
   await expect
     .poll(async () => { const b = await badgeStats(page); return b.badges === b.cards && b.provisional === 0 && b.pending === 0; }, { timeout: 360_000 })
     .toBe(true);
   const cards = await cardBadges(page);
   lexFinal = Object.fromEntries(Object.entries(cards).map(([z, v]) => [z, v.text]));
   expect(Object.keys(lexFinal).length).toBeGreaterThanOrEqual(9);
+  for (const v of Object.values(cards)) {
+    expect(v.final, `${v.text} should be final`).toBe(true);
+    expect(v.text, "finished badges do not say Quick").not.toMatch(/Quick/);
+  }
   const solid = page.locator(".bf-badge[data-final='1'][data-state='scored']").first();
   await solid.scrollIntoViewIfNeeded();
   const sb = await solid.boundingBox();
@@ -121,9 +138,16 @@ test("Top scored view: ranked, filterable by county / type / price, stale hidden
   const all = await rowsOf(panel);
   console.log("top rows", all.length, "first", JSON.stringify(all[0]));
 
-  // ranked best first; each row links to Zillow and carries price, gap and reason
-  const scores = all.map((r) => r.score);
-  expect(scores).toEqual([...scores].sort((a, b) => b - a));
+  // finals first, then by score; each row links to Zillow and carries price, gap and reason
+  const finals = all.filter((r) => !r.tags.includes("Quick") && !r.cls.includes("prov"));
+  const quicks = all.filter((r) => r.tags.includes("Quick") || r.cls.includes("prov"));
+  const desc = (xs: number[]) => expect(xs).toEqual([...xs].sort((a, b) => b - a));
+  desc(finals.map((r) => r.score));
+  desc(quicks.map((r) => r.score));
+  if (finals.length && quicks.length) expect(all.findIndex((r) => r.tags.includes("Quick"))).toBeGreaterThan(all.findIndex((r) => !r.tags.includes("Quick") && !r.cls.includes("prov")));
+  for (const r of quicks) {
+    expect(r.tags).toContain("Quick");
+  }
   for (const r of all.slice(0, 10)) {
     expect(r.href).toMatch(/^https:\/\/www\.zillow\.com\//);
     expect(r.meta).toMatch(/(Fayette|Madison) · .+ · \$[\d,]+ · (\d+% (under|over) expected|at expected price)/);

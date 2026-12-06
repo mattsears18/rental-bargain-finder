@@ -5,6 +5,7 @@
  * to chrome.storage.local under the key "saved". One compact record per listing (~400 bytes), capped at MAX_SAVED.
  */
 import { countyHint } from "./geo";
+import { compareScores } from "./score-label";
 import type { LandCheck, Listing } from "./types";
 
 export type CountyKey = "fayette" | "madison";
@@ -342,7 +343,7 @@ export function rankSaved(map: SavedMap | SavedListing[], f: Filters, now: numbe
   const staleCount = matches.filter((r) => isStale(r, now)).length;
   const rows = matches
     .filter((r) => f.showStale || !isStale(r, now))
-    .sort((a, b) => b.score - a.score || b.gap - a.gap || b.lastSeen - a.lastSeen);
+    .sort(compareScores);
   return { rows, total: all.length, stale: all.filter((r) => isStale(r, now)).length, hiddenStale: f.showStale ? 0 : staleCount };
 }
 
