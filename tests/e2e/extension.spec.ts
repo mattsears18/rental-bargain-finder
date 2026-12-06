@@ -64,6 +64,11 @@ test("badges render on a Fayette/Madison search fixture", async () => {
   await expect
     .poll(async () => page.locator(".bf-badge").first().innerText(), { timeout: 90_000 })
     .toMatch(/^\d+/);
+  await expect
+    .poll(async () => (await page.locator(".bf-badge").allTextContents()).filter((s) => /^\d+/.test(s)).length, {
+      timeout: 90_000,
+    })
+    .toBeGreaterThanOrEqual(3);
   await page.screenshot({ path: join(shots, "search-badges.png"), fullPage: true });
   const texts = await page.locator(".bf-badge").allTextContents();
   expect(texts.length).toBeGreaterThanOrEqual(3);
