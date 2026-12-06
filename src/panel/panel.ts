@@ -66,7 +66,9 @@ function render(analysis?: Analysis) {
   const land = analysis.land;
   const flood = land?.flood
     ? `${land.flood.zone}${land.flood.floodway ? " floodway" : land.flood.subtype ? ` · ${land.flood.subtype.toLowerCase()}` : ""}`
-    : "—";
+    : analysis.landState === "done" && land?.unavailable?.includes("flood zone")
+      ? "Not available right now (FEMA)"
+      : "—";
   fillDl(document.getElementById("land-dl")!, [
     ["Flood zone", flood],
     ["Soils / septic", land?.soil ? `${land.soil.septic}${land.soil.name ? ` · ${land.soil.name}` : ""}` : "—"],

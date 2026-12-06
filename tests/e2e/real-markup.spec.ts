@@ -54,7 +54,7 @@ test("Richmond real detail markup populates the side panel", async () => {
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extensionId}/panel.html`);
   await expect.poll(async () => (await panelState(panel)).ring, { timeout: 60_000 }).toMatch(/^\d+$/);
-  await expect.poll(async () => (await panelState(panel)).land, { timeout: 120_000 }).toMatch(/Flood/);
+  await expect.poll(async () => (await panelState(panel)).land, { timeout: 120_000 }).toMatch(/Flood zone/);
   const st = await panelState(panel);
   expect(st.address).toMatch(/Turner Rdg/);
   expect(st.price).toMatch(/List price\s*\$294,900/);
