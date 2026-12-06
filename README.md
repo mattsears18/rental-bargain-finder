@@ -130,3 +130,21 @@ npm run test:live      # live zillow.com through the extension (slow: loads are 
 
 - `fixtures/live/*.html` are real zillow.com server responses (Lexington and Richmond searches, one detail page each), captured on 2026-12-05. The earlier hand-made fixtures were deleted.
 - `test:live` needs a display (it runs under `xvfb-run`) and uses a fresh browser profile. Zillow's PerimeterX protection rate-limits repeated loads from one IP (HTTP 403 “Access to this page has been denied”, or a “Press & Hold” check). The test waits and retries, records any block in `screenshots-qa/live-report.json`, and skips rather than passing falsely. It never tries to solve or evade the check.
+
+## Verification status (2026-12-05)
+
+Verified on **live zillow.com** (Playwright Chromium with this extension loaded, fresh profile):
+
+- Lexington search: 15 rendered cards after scrolling, 15 badges, 15 scored. Map plotted all 41 listings from the results, and the heatmap canvas rendered.
+- Richmond search: 15 cards, 15 badges, 13 scored and 2 still finishing land checks when sampled. Map plotted 41 listings, with the heatmap.
+- Lexington detail page (107 Loch Lomond Dr): the side panel showed the real price, comps, days on Zillow, flood, soils, slope (Open-Meteo fallback), EPA sites, frontage (Loch Lomond Dr) and the parcel.
+- An earlier probe saw badges on all 41 Lexington cards after scrolling to the end of the list.
+
+Verified only on **real captured Zillow HTML** (`fixtures/live/`), not live:
+
+- Richmond detail page side panel. Live loads were HTTP 403 three times in a row.
+- Badge re-attach after Zillow wipes them, and badges on new cards after a pan or page change.
+
+Why: Zillow's pagination and map-pan requests trigger a "Press & Hold" bot check for an automated browser, and repeated loads from this datacenter IP get 403s. The tests do not solve or evade that check. In your own Chrome these flows are normal browsing.
+
+Details are in `screenshots-qa/live-report-lexington.json` and `live-report-richmond.json`.
