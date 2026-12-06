@@ -86,7 +86,10 @@ test("badges are provisional (dimmed, 'checking…') until land checks finish, t
       expect(Number(css.opacity)).toBeLessThan(0.9);
       expect(css.borderStyle).toBe("dashed");
       expect(css.after).toContain("checking");
-      await page.screenshot({ path: join(shots, "provisional-badges.png") });
+      const badge = page.locator(".bf-badge[data-final='0']").first();
+      await badge.scrollIntoViewIfNeeded();
+      const box = await badge.boundingBox();
+      if (box) await page.screenshot({ path: join(shots, "provisional-badge.png"), clip: { x: Math.max(0, box.x - 12), y: Math.max(0, box.y - 12), width: Math.min(520, box.width + 40), height: box.height + 24 } });
     }
     await page.waitForTimeout(100);
   }
@@ -99,7 +102,10 @@ test("badges are provisional (dimmed, 'checking…') until land checks finish, t
   const cards = await cardBadges(page);
   lexFinal = Object.fromEntries(Object.entries(cards).map(([z, v]) => [z, v.text]));
   expect(Object.keys(lexFinal).length).toBeGreaterThanOrEqual(9);
-  await page.screenshot({ path: join(shots, "final-badges.png") });
+  const solid = page.locator(".bf-badge[data-final='1'][data-state='scored']").first();
+  await solid.scrollIntoViewIfNeeded();
+  const sb = await solid.boundingBox();
+  if (sb) await page.screenshot({ path: join(shots, "final-badge.png"), clip: { x: Math.max(0, sb.x - 12), y: Math.max(0, sb.y - 12), width: Math.min(520, sb.width + 40), height: sb.height + 24 } });
   await page.close();
 });
 
@@ -124,14 +130,14 @@ test("Top scored view: ranked, filterable by county / type / price, stale hidden
   }
   expect(all.some((r) => r.meta.startsWith("Fayette"))).toBe(true);
   expect(all.some((r) => r.meta.startsWith("Madison"))).toBe(true);
-  await panel.screenshot({ path: join(shots, "top-scored-view.png"), fullPage: true });
+  await panel.screenshot({ path: join(shots, "top-scored-view.png") });
 
   // county filter
   await panel.selectOption("#f-county", "madison");
   const mad = await rowsOf(panel);
   expect(mad.length).toBeGreaterThan(0);
   expect(mad.every((r) => r.meta.startsWith("Madison"))).toBe(true);
-  await panel.screenshot({ path: join(shots, "top-scored-madison.png"), fullPage: true });
+  await panel.screenshot({ path: join(shots, "top-scored-madison.png") });
   await panel.selectOption("#f-county", "fayette");
   const fay = await rowsOf(panel);
   expect(fay.length).toBeGreaterThan(0);
@@ -170,7 +176,7 @@ test("Top scored view: ranked, filterable by county / type / price, stale hidden
   const stale = await rowsOf(later);
   expect(stale.length).toBeGreaterThanOrEqual(all.length);
   expect(stale.every((r) => r.tags.some((t) => /^stale · seen 10 days ago$/.test(t)))).toBe(true);
-  await later.screenshot({ path: join(shots, "top-scored-stale.png"), fullPage: true });
+  await later.screenshot({ path: join(shots, "top-scored-stale.png") });
   await later.close();
 
   // clear: needs two clicks, then the dataset is empty in the view and in storage
