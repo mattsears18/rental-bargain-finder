@@ -16,6 +16,8 @@ export interface PropertyState {
   landState: "pending" | "running" | "done";
   slopeState: "pending" | "done";
   updatedAt: number;
+  /** Set per tab by the worker: this listing was picked from the scan-results list, not opened on Zillow. */
+  pinned?: boolean;
 }
 
 export type Tone = "ok" | "warn" | "bad" | "muted";

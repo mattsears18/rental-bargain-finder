@@ -8,6 +8,8 @@ export interface CensusResult {
 }
 
 let censusKeyBlockedUntil = 0;
+/** True while the keyless census API has told us we are over its daily limit. */
+export const censusBlocked = () => Date.now() < censusKeyBlockedUntil;
 
 /** api.census.gov without a key allows ~500 requests/IP/day, then redirects to "missing key": back off for an hour. */
 async function acsRentFromCensusApi(state: string, county: string, tract: string, bg: string) {
@@ -46,6 +48,6 @@ export async function getCensus(lat: number, lon: number): Promise<CensusResult 
   const bg = block?.BLKGRP;
   if (!state || !county || !tractId || !bg) return undefined;
   const result: CensusResult = (await acsRentFromCensusApi(state, county, tractId, bg).catch(() => undefined)) ?? {};
-  await cacheSet(key, result, TTL.census);
+  if (result.acsRent || !censusBlocked()) await cacheSet(key, result, TTL.census);
   return result;
 }

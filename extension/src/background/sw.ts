@@ -5,6 +5,7 @@
  */
 import { getLandCheck } from "../lib/land";
 import { getSlope } from "../lib/land/usgs";
+import { censusBlocked, getCensus } from "../lib/land/census";
 import { cacheClearMisses, cachePruneExpired } from "../lib/cache";
 import { curKey, type PropertyState } from "../lib/property";
 import type { Listing } from "../lib/types";
@@ -14,6 +15,8 @@ const MAX_STATES = 50;
 const states = new Map<string, PropertyState>();
 const tabKey = new Map<number, string>();
 const running = new Set<string>();
+const pinnedTabs = new Set<number>();
+export const scanKey = (tabId: number) => `scan:${tabId}`;
 
 async function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   let t: ReturnType<typeof setTimeout> | undefined;
@@ -34,9 +37,10 @@ function push(key: string) {
   st.updatedAt = Date.now();
   for (const [tabId, k] of tabKey) {
     if (k !== key) continue;
-    void chrome.storage.session.set({ [curKey(tabId)]: st }).catch(() => undefined);
-    void chrome.tabs.sendMessage(tabId, { type: "STATE", state: st }).catch(() => undefined);
-    void chrome.runtime.sendMessage({ type: "TAB_STATE", tabId, state: st }).catch(() => undefined);
+    const view = { ...st, pinned: pinnedTabs.has(tabId) };
+    void chrome.storage.session.set({ [curKey(tabId)]: view }).catch(() => undefined);
+    void chrome.tabs.sendMessage(tabId, { type: "STATE", state: view }).catch(() => undefined);
+    void chrome.runtime.sendMessage({ type: "TAB_STATE", tabId, state: view }).catch(() => undefined);
   }
 }
 
@@ -81,7 +85,9 @@ async function run(key: string) {
   }
 }
 
-function setCurrent(tabId: number, listing: Listing | null): PropertyState | undefined {
+function setCurrent(tabId: number, listing: Listing | null, pinned = false): PropertyState | undefined {
+  if (pinned) pinnedTabs.add(tabId);
+  else pinnedTabs.delete(tabId);
   if (!listing) {
     tabKey.delete(tabId);
     void chrome.storage.session.remove(curKey(tabId)).catch(() => undefined);
@@ -104,7 +110,7 @@ function setCurrent(tabId: number, listing: Listing | null): PropertyState | und
   tabKey.set(tabId, key);
   push(key);
   if (st.landState !== "done" || st.slopeState !== "done") void run(key);
-  return st;
+  return { ...st, pinned };
 }
 
 // Old versions kept saved listings, queues and a big land cache. This version keeps none of it.
@@ -129,13 +135,35 @@ chrome.runtime.onInstalled.addListener(() => void chrome.sidePanel.setPanelBehav
 chrome.runtime.onStartup.addListener(() => void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }));
 chrome.tabs.onRemoved.addListener((tabId) => {
   tabKey.delete(tabId);
-  void chrome.storage.session.remove(curKey(tabId)).catch(() => undefined);
+  pinnedTabs.delete(tabId);
+  void chrome.storage.session.remove([curKey(tabId), scanKey(tabId)]).catch(() => undefined);
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const tabId = sender.tab?.id;
   if (msg?.type === "CURRENT" && tabId != null) {
     sendResponse({ state: setCurrent(tabId, (msg.listing as Listing | null) ?? null) });
+    return true;
+  }
+  if (msg?.type === "PIN_LISTING" && tabId != null && msg.listing) {
+    sendResponse({ state: setCurrent(tabId, msg.listing as Listing, true) });
+    return true;
+  }
+  if (msg?.type === "UNPIN" && typeof msg.tabId === "number") {
+    setCurrent(msg.tabId, null);
+    void chrome.runtime.sendMessage({ type: "TAB_STATE", tabId: msg.tabId, state: undefined }).catch(() => undefined);
+    sendResponse({ ok: true });
+    return true;
+  }
+  if (msg?.type === "SCAN_STATE" && tabId != null) {
+    void chrome.storage.session.set({ [scanKey(tabId)]: msg.state }).catch(() => undefined);
+    sendResponse({ ok: true });
+    return true;
+  }
+  if (msg?.type === "ACS_RENT" && typeof msg.lat === "number" && typeof msg.lon === "number") {
+    void getCensus(msg.lat, msg.lon)
+      .then((r) => sendResponse({ acsRent: r?.acsRent, blocked: censusBlocked() }))
+      .catch(() => sendResponse({ blocked: censusBlocked() }));
     return true;
   }
   if (msg?.type === "OPEN_PANEL") {
@@ -155,7 +183,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         id = tab?.id;
       }
       const key = id != null ? tabKey.get(id) : undefined;
-      sendResponse({ tabId: id, state: key ? states.get(key) : undefined });
+      const st = key ? states.get(key) : undefined;
+      sendResponse({ tabId: id, state: st && id != null ? { ...st, pinned: pinnedTabs.has(id) } : undefined });
     })();
     return true;
   }

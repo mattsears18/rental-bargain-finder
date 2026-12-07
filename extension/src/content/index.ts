@@ -3,10 +3,12 @@ import { paintDetailCard, isDetailPage } from "./card";
 import { ONE_PCT_LABEL, formatRatio, hideSearchCard, normalizeAssumptions, quickRatio, type InvestAssumptions } from "../lib/invest";
 import { analyzeProperty, OVERRIDES_KEY, type PropertyOverrides, type PropertyState } from "../lib/property";
 import type { Listing } from "../lib/types";
+import { initScan, isScanning, listingFor, noteRequest, rescoreAndPublish, scanState, startScan, stopScan, syncWithSearch } from "./scan";
 
 let assumptions: InvestAssumptions = normalizeAssumptions(undefined);
 let state: PropertyState | undefined;
 let overrides: Record<string, PropertyOverrides> = {};
+initScan({ assumptions: () => assumptions, changed: () => schedule() });
 
 /** Rent-ratio pill on a search card, from data already on the page (price + rent Zestimate). No network, no land checks. */
 function mountPoint(el: Element): { parent: Element; before: Node | null } {
@@ -120,6 +122,25 @@ function bannerHost(): Element | null {
   return document.querySelector("ul[data-c11n-component='List.Root'], ul.photo-cards")?.parentElement ?? null;
 }
 
+function scanBannerHtml(): string {
+  const sc = scanState();
+  const btn = (act: string, label: string) => `<button type="button" data-bf="${act}">${label}</button>`;
+  const of = sc.totalPages ? ` of ${sc.totalPages}` : "";
+  if (sc.status === "running" || sc.status === "estimating") {
+    const what = sc.status === "estimating" ? "estimating rents" : `scanning page ${Math.max(1, sc.page + 1)}${of}`;
+    return `<span class="bf-scan">${what} · ${sc.matched} matched</span> ${btn("stop", "stop")} · ${btn("view", "view")}`;
+  }
+  if (sc.status === "done" || sc.status === "stopped" || sc.status === "blocked" || sc.status === "error") {
+    const head =
+      sc.status === "done"
+        ? `<span class="bf-scan">all pages: ${sc.matched} of ${sc.scanned} match</span>`
+        : `<span class="bf-scan">scan ${sc.status === "blocked" ? "paused" : sc.status} at page ${sc.page}${of}: ${sc.matched} matched so far</span>`;
+    const again = sc.status === "done" ? btn("rescan", "rescan") : btn("resume", "resume");
+    return `${head} ${btn("view", "view list")} · ${again}`;
+  }
+  return btn("scan", "Scan all pages");
+}
+
 function paintBanner(shown: number, total: number) {
   const host = bannerHost();
   const wanted = assumptions.searchFilterOn !== false && total > 0 && !isDetailPage();
@@ -138,8 +159,22 @@ function paintBanner(shown: number, total: number) {
       ev.preventDefault();
       ev.stopPropagation();
       const act = btn.dataset.bf;
-      if (act === "change") {
+      if (act === "change" || act === "view") {
         void chrome.runtime.sendMessage({ type: "OPEN_PANEL" }).catch(() => undefined);
+        return;
+      }
+      if (act === "scan" || act === "resume") {
+        void chrome.runtime.sendMessage({ type: "OPEN_PANEL" }).catch(() => undefined);
+        void startScan();
+        return;
+      }
+      if (act === "rescan") {
+        void chrome.runtime.sendMessage({ type: "OPEN_PANEL" }).catch(() => undefined);
+        void startScan({ fresh: true });
+        return;
+      }
+      if (act === "stop") {
+        stopScan();
         return;
       }
       if (act === "show-all") showAllOverride = true;
@@ -154,7 +189,7 @@ function paintBanner(shown: number, total: number) {
   const toggle = showAllOverride
     ? `<button type="button" data-bf="hide">hide below ${min}</button>`
     : `<button type="button" data-bf="show-all">show all</button>`;
-  const html = `${text} · <button type="button" data-bf="change">change</button> · ${toggle}`;
+  const html = `${text} · <button type="button" data-bf="change">change</button> · ${toggle} · ${scanBannerHtml()}`;
   if (bar.innerHTML !== html) bar.innerHTML = html;
   const header = host.querySelector(".search-page-list-header");
   if (header && header.parentElement === host) {
@@ -202,6 +237,7 @@ function publish(listing: Listing | null) {
 }
 
 function tick() {
+  if (!isDetailPage() && !isScanning()) void syncWithSearch();
   const snap = readPage();
   paintPills(snap.results);
   applySearchFilter(snap.results);
@@ -224,19 +260,38 @@ window.addEventListener("message", (ev: MessageEvent) => {
   if (ev.source !== window || ev.origin !== window.location.origin) return;
   const text = (ev.data as Record<string, unknown> | null)?.["bargain-finder:search-response"];
   if (typeof text === "string" && ingestSearchResponse(text) > 0) schedule();
+  const req = (ev.data as Record<string, unknown> | null)?.["bargain-finder:search-request"];
+  if (typeof req === "string") noteRequest(req);
 });
 
-chrome.runtime.onMessage.addListener((msg) => {
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === "STATE" && msg.state) {
     state = msg.state as PropertyState;
     schedule();
   }
+  if (msg?.type === "SCAN_CMD") {
+    if (isDetailPage()) {
+      sendResponse({ ok: false });
+      return false;
+    }
+    const cmd = msg.cmd as string;
+    if (cmd === "start" || cmd === "resume") void startScan();
+    else if (cmd === "rescan") void startScan({ fresh: true });
+    else if (cmd === "stop") stopScan();
+    else if (cmd === "pin") {
+      const listing = listingFor(String(msg.key));
+      if (listing) void chrome.runtime.sendMessage({ type: "PIN_LISTING", listing }).catch(() => undefined);
+    } else if (cmd === "state") void syncWithSearch().then(() => void chrome.runtime.sendMessage({ type: "SCAN_STATE", state: scanState() }).catch(() => undefined));
+    sendResponse({ ok: true, state: scanState() });
+  }
+  return false;
 });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.investSettings) {
     assumptions = normalizeAssumptions(changes.investSettings.newValue);
     showAllOverride = false;
+    rescoreAndPublish();
     schedule();
   }
   if (changes[OVERRIDES_KEY]) {

@@ -266,6 +266,20 @@ function listingsFromSearchResults(sr: Obj | undefined): Listing[] {
   return out;
 }
 
+/** Listings from the `listResults` array of a search response (used by "Scan all pages"). */
+export function listingsFromResults(results: Obj[]): Listing[] {
+  return listingsFromSearchResults({ listResults: results });
+}
+
+/** The search Zillow rendered into this document (first page load only; stale after an in-page navigation). */
+export function embeddedSearchState(): { queryState?: Obj; totalCount?: number; perPage?: number; totalPages?: number } {
+  const sps = dig(nextData(), ["props", "pageProps", "searchPageState"]) as Obj | undefined;
+  if (!sps) return {};
+  const sl = dig(sps, ["cat1", "searchList"]) as Obj | undefined;
+  const n = (v: unknown) => (typeof v === "number" && v > 0 ? v : undefined);
+  return { queryState: sps.queryState as Obj | undefined, totalCount: n(sl?.totalResultCount), perPage: n(sl?.resultsPerPage), totalPages: n(sl?.totalPages) };
+}
+
 function searchListings(data: unknown): Listing[] {
   return listingsFromSearchResults(dig(data, ["props", "pageProps", "searchPageState", "cat1", "searchResults"]) as Obj | undefined);
 }
@@ -308,7 +322,7 @@ export function ingestSearchResponse(text: string, now = Date.now()): number {
 /** HOA dollars per month from visible listing facts, when the embedded JSON has none. */
 export function hoaFromDom(root: ParentNode = typeof document !== "undefined" ? document : (undefined as unknown as ParentNode)): number | undefined {
   if (!root) return undefined;
-  const el = root as HTMLElement & Document;
+  const el = root as unknown as { innerText?: string; textContent?: string | null; body?: { innerText?: string; textContent?: string | null } };
   const text = (el.innerText || el.textContent || el.body?.innerText || el.body?.textContent || "").toString();
   const patterns = [
     /HOA(?:\s*fee)?(?:\s*dues)?\s*[:\-]?\s*\$\s*([\d,]+(?:\.\d+)?)\s*(?:\/\s*mo(?:nth)?|a month|per month|monthly)?/i,
