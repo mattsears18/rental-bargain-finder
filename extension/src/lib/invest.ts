@@ -32,6 +32,12 @@ export interface InvestAssumptions {
   appreciationOverride: number | null;
   /** Which scenarios start from the Zestimate (instant equity when price < Zestimate). */
   zestimateStart: "optimistic" | "all" | "off";
+  /** When true, hide Zillow search-result cards below minRentRatio. */
+  searchFilterOn: boolean;
+  /** Minimum rent-to-price ratio to keep a search card visible (0.009 = 0.90%). */
+  minRentRatio: number;
+  /** When the search filter is on, still show cards that have no rent estimate. */
+  showNoRent: boolean;
 }
 
 export const DEFAULT_ASSUMPTIONS: InvestAssumptions = {
@@ -52,6 +58,9 @@ export const DEFAULT_ASSUMPTIONS: InvestAssumptions = {
   holdYears: 5,
   appreciationOverride: null,
   zestimateStart: "optimistic",
+  searchFilterOn: true,
+  minRentRatio: 0.009,
+  showNoRent: false,
 };
 
 export function normalizeAssumptions(raw: unknown): InvestAssumptions {
@@ -80,6 +89,9 @@ export function normalizeAssumptions(raw: unknown): InvestAssumptions {
         ? Math.min(0.3, Math.max(-0.1, r.appreciationOverride))
         : null,
     zestimateStart: r.zestimateStart === "all" || r.zestimateStart === "off" ? r.zestimateStart : "optimistic",
+    searchFilterOn: r.searchFilterOn !== false,
+    minRentRatio: num(r.minRentRatio, DEFAULT_ASSUMPTIONS.minRentRatio, 0, 0.05),
+    showNoRent: r.showNoRent === true,
   };
 }
 
@@ -312,4 +324,17 @@ export function quickRatio(l: { listPrice?: number; rentZestimate?: number; unit
   if (!r) return undefined;
   const ratio = r.rent / l.listPrice;
   return { rent: Math.round(r.rent), ratio, ratioPct: formatRatio(ratio), onePct: onePctBand(ratio) };
+}
+
+/**
+ * Whether a Zillow search-result card should be hidden given its already-computed rent-to-price ratio
+ * (undefined when the card has no rent estimate). Pure; the content script applies it with display:none.
+ */
+export function hideSearchCard(
+  ratio: number | undefined,
+  a: Pick<InvestAssumptions, "searchFilterOn" | "minRentRatio" | "showNoRent">,
+): boolean {
+  if (!a.searchFilterOn) return false;
+  if (ratio == null || !Number.isFinite(ratio)) return !a.showNoRent;
+  return ratio < a.minRentRatio;
 }

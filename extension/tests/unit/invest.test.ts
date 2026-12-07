@@ -8,6 +8,8 @@ import {
   scoreInvest,
   gradeFor,
   quickRatio,
+  hideSearchCard,
+  normalizeAssumptions,
 } from "../../src/lib/invest";
 
 describe("1% rule and ratio display", () => {
@@ -153,5 +155,34 @@ describe("investor stats", () => {
     expect(quickRatio({ listPrice: 100_000, rentZestimate: 600 })?.onePct).toBe("fail");
     expect(quickRatio({ listPrice: 100_000 })).toBeUndefined();
     expect(quickRatio({ rentZestimate: 1200 })).toBeUndefined();
+  });
+});
+
+describe("search-card minimum rent-ratio filter", () => {
+  const on = { searchFilterOn: true, minRentRatio: 0.009, showNoRent: false };
+  it("hides cards below the threshold, keeps those at or above it, and treats exact equality as visible", () => {
+    expect(hideSearchCard(0.0089, on)).toBe(true);
+    expect(hideSearchCard(0.009, on)).toBe(false);
+    expect(hideSearchCard(0.012, on)).toBe(false);
+    expect(hideSearchCard(0, on)).toBe(true);
+  });
+
+  it("hides listings with no rent estimate by default, or shows them when that setting is on", () => {
+    expect(hideSearchCard(undefined, on)).toBe(true);
+    expect(hideSearchCard(undefined, { ...on, showNoRent: true })).toBe(false);
+    expect(hideSearchCard(Number.NaN, on)).toBe(true);
+  });
+
+  it("hides nothing when the filter is off, and missing saved settings default to on at 0.90%", () => {
+    expect(hideSearchCard(0.004, { ...on, searchFilterOn: false })).toBe(false);
+    expect(hideSearchCard(undefined, { ...on, searchFilterOn: false })).toBe(false);
+    const d = normalizeAssumptions(undefined);
+    expect(d.searchFilterOn).toBe(true);
+    expect(d.minRentRatio).toBe(0.009);
+    expect(d.showNoRent).toBe(false);
+    expect(normalizeAssumptions({ downPaymentPct: 0.2 }).searchFilterOn).toBe(true);
+    expect(normalizeAssumptions({ searchFilterOn: false, minRentRatio: 0.012, showNoRent: true })).toMatchObject({
+      searchFilterOn: false, minRentRatio: 0.012, showNoRent: true,
+    });
   });
 });

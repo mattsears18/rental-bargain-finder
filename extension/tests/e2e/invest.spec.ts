@@ -60,6 +60,57 @@ test("search cards get a small rent-ratio pill from page data only, none without
   await expect(panel.locator("#property")).toBeHidden();
   // lists, tabs, filters and maps are gone from the panel
   expect(await panel.locator("#top-view, .tabs, #f-county, #map-wrap, #results").count()).toBe(0);
+  // search-filter settings are visible on a search page (defaults: on, 0.90%, hide no-rent)
+  await expect(panel.locator("#search-filter")).toBeVisible();
+  await expect(panel.locator("#filter-on")).toBeChecked();
+  await expect(panel.locator("#min-ratio")).toHaveValue("0.9");
+  await expect(panel.locator("#show-no-rent")).not.toBeChecked();
+
+  const filtered = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll("article[id^='zpid_'], article[data-testid='property-card']")];
+    const rows = cards.map((c) => {
+      const box = (c.closest("li") ?? c) as HTMLElement;
+      const pill = c.querySelector(".bf-pill")?.textContent ?? "";
+      const ratio = pill ? Number(pill.replace(/[^0-9.]/g, "")) : null;
+      return { hidden: box.classList.contains("bf-hidden"), display: getComputedStyle(box).display, ratio, hasPill: !!pill };
+    });
+    const banner = document.getElementById("bf-search-banner")?.textContent ?? "";
+    return { rows, banner, hidden: rows.filter((r) => r.hidden).length, shown: rows.filter((r) => !r.hidden).length };
+  });
+  expect(filtered.banner).toMatch(new RegExp(`^Bargain Finder: showing ${filtered.shown} of ${filtered.rows.length} on this page \\(min 0\\.90%\\) · change · show all$`));
+  expect(filtered.shown + filtered.hidden).toBe(filtered.rows.length);
+  expect(filtered.hidden).toBeGreaterThan(0);
+  for (const r of filtered.rows) {
+    if (r.hidden) {
+      expect(r.display).toBe("none");
+      if (r.hasPill) expect(r.ratio!).toBeLessThan(0.9);
+    } else {
+      expect(r.display).not.toBe("none");
+      expect(r.hasPill).toBe(true);
+      expect(r.ratio!).toBeGreaterThanOrEqual(0.9);
+    }
+  }
+
+  await page.screenshot({ path: join(shots, "v2-search-filter.png") });
+
+  // "show all" reveals every card without changing the saved setting; "hide below" puts the filter back
+  await page.locator("#bf-search-banner [data-bf='show-all']").click();
+  await expect.poll(async () => page.locator(".bf-hidden").count()).toBe(0);
+  await expect(page.locator("#bf-search-banner")).toContainText(`showing all ${filtered.rows.length} on this page`);
+  await expect(panel.locator("#filter-on")).toBeChecked();
+  await page.locator("#bf-search-banner [data-bf='hide']").click();
+  await expect.poll(async () => page.locator(".bf-hidden").count()).toBe(filtered.hidden);
+
+  // changing the threshold in the panel applies live, without a reload
+  await panel.locator("#min-ratio").fill("0");
+  await panel.locator("#min-ratio").dispatchEvent("change");
+  await panel.locator("#show-no-rent").check();
+  await expect.poll(async () => page.locator(".bf-hidden").count()).toBe(0);
+  await expect(page.locator("#bf-search-banner")).toContainText("min 0.00%");
+  await panel.locator("#filter-on").uncheck();
+  await expect.poll(async () => page.locator("#bf-search-banner").count()).toBe(0);
+  await expect.poll(async () => page.locator(".bf-hidden").count()).toBe(0);
+
   await panel.close();
   await page.screenshot({ path: join(shots, "v2-search-pills.png") });
   await page.close();

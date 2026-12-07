@@ -14,7 +14,7 @@ let state: PropertyState | undefined;
 let overrides: Record<string, PropertyOverrides> = {};
 const analyze = () => (state ? analyzeProperty(state, assumptions, overrides[state.listing.key]) : undefined);
 
-type NumKey = Exclude<keyof InvestAssumptions, "appreciationOverride" | "zestimateStart">;
+type NumKey = Exclude<keyof InvestAssumptions, "appreciationOverride" | "zestimateStart" | "searchFilterOn" | "showNoRent" | "minRentRatio">;
 type Field = { key: NumKey; label: string; unit: "%" | "$" | "yrs"; step: string };
 const FIELDS: Field[] = [
   { key: "downPaymentPct", label: "Down payment", unit: "%", step: "1" },
@@ -148,6 +148,7 @@ function renderHold(r: ReturnsView | undefined, st: PropertyState) {
 function render(view: PropertyView | undefined, st: PropertyState | undefined) {
   el("empty").hidden = !!view;
   el("property").hidden = !view;
+  if (!view) el<HTMLDetailsElement>("search-filter").open = true;
   if (!view || !st) {
     el("address").textContent = "Rental numbers for the listing you have open";
     return;
@@ -219,6 +220,9 @@ function buildFields() {
   }
   el("appr-global").addEventListener("change", () => void saveFields());
   el("zest-start").addEventListener("change", () => void saveFields());
+  for (const id of ["filter-on", "min-ratio", "show-no-rent"]) {
+    el(id).addEventListener("change", () => void saveFields());
+  }
   el("offer").addEventListener("change", () => void saveOverrides());
   el("appr").addEventListener("change", () => void saveOverrides());
   el("hold-reset").addEventListener("click", () => {
@@ -231,6 +235,10 @@ function showFields() {
   const g = el<HTMLInputElement>("appr-global");
   if (document.activeElement !== g) g.value = assumptions.appreciationOverride == null ? "" : String(+(assumptions.appreciationOverride * 100).toFixed(3));
   el<HTMLSelectElement>("zest-start").value = assumptions.zestimateStart;
+  el<HTMLInputElement>("filter-on").checked = assumptions.searchFilterOn;
+  const min = el<HTMLInputElement>("min-ratio");
+  if (document.activeElement !== min) min.value = String(+(assumptions.minRentRatio * 100).toFixed(3));
+  el<HTMLInputElement>("show-no-rent").checked = assumptions.showNoRent;
   for (const input of document.querySelectorAll<HTMLInputElement>("#fields input")) {
     if (document.activeElement === input) continue;
     const f = FIELDS.find((x) => x.key === input.dataset.key)!;
@@ -242,6 +250,10 @@ async function saveFields() {
   const g = el<HTMLInputElement>("appr-global").value.trim();
   next.appreciationOverride = g !== "" && Number.isFinite(Number(g)) ? Number(g) / 100 : null;
   next.zestimateStart = el<HTMLSelectElement>("zest-start").value;
+  next.searchFilterOn = el<HTMLInputElement>("filter-on").checked;
+  next.showNoRent = el<HTMLInputElement>("show-no-rent").checked;
+  const min = Number(el<HTMLInputElement>("min-ratio").value);
+  if (Number.isFinite(min)) next.minRentRatio = min / 100;
   for (const input of document.querySelectorAll<HTMLInputElement>("#fields input")) {
     const f = FIELDS.find((x) => x.key === input.dataset.key)!;
     const n = Number(input.value);

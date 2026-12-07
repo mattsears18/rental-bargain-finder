@@ -1,4 +1,4 @@
-# Bargain Finder 2.1.0
+# Bargain Finder 2.2.0
 
 Chrome extension (MV3, TypeScript, esbuild) for a real estate investor browsing Zillow. It answers one question about the
 listing you have open: **what is the rent-to-price ratio, and does the deal work?** Personal use only.
@@ -32,7 +32,11 @@ for 1%, one line like `5-yr IRR 14% (9%–18%)`, then the flood zone (red when h
 the price block is not found.
 
 **Search pages**: a small rent-ratio pill on each card (`1.04% ✓`), from data already on the page (price + Rent
-Zestimate). No network calls, no land checks, no pill when there is no rent.
+Zestimate). No network calls, no land checks, no pill when there is no rent. Cards below a **minimum rent ratio**
+(default 0.90%, on by default, editable in Search results in the side panel) are hidden (`display: none` on the list
+item so the grid reflows). Listings with no rent estimate are hidden too, unless you turn on “Show listings without a
+rent estimate.” A sticky banner at the top of the results list shows `showing 7 of 41 on this page (min 0.90%)` with
+**change** (opens the side panel) and **show all**. The filter re-applies when Zillow re-renders or paginates.
 
 ## Rent
 

@@ -12,6 +12,18 @@
       <p id="address" class="muted small">Rental numbers for the listing you have open</p>
     </header>
 
+    <section class="settings" id="search-filter-section">
+      <details id="search-filter">
+        <summary>Search results</summary>
+        <p class="muted small">On Zillow search pages, hide result cards below a minimum rent-to-price ratio so you can page through deals faster. Saved in this browser and applied immediately.</p>
+        <label class="check"><input type="checkbox" id="filter-on" /> Hide listings below a minimum rent ratio</label>
+        <div class="fields">
+          <label>Minimum rent ratio (%)<input id="min-ratio" type="number" inputmode="decimal" step="0.05" min="0" max="5" /></label>
+        </div>
+        <label class="check"><input type="checkbox" id="show-no-rent" /> Show listings without a rent estimate</label>
+      </details>
+    </section>
+
     <main id="empty" class="empty">
       <p id="empty-text">Open a listing on Zillow to see its numbers.</p>
     </main>

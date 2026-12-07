@@ -1,6 +1,6 @@
 import { cardElements, ingestSearchResponse, readPage } from "./adapter";
 import { paintDetailCard, isDetailPage } from "./card";
-import { ONE_PCT_LABEL, normalizeAssumptions, quickRatio, type InvestAssumptions } from "../lib/invest";
+import { ONE_PCT_LABEL, formatRatio, hideSearchCard, normalizeAssumptions, quickRatio, type InvestAssumptions } from "../lib/invest";
 import { analyzeProperty, OVERRIDES_KEY, type PropertyOverrides, type PropertyState } from "../lib/property";
 import type { Listing } from "../lib/types";
 
@@ -43,6 +43,89 @@ function paintPills(results: Listing[]) {
   }
 }
 
+
+/** The list item wrapping a property card, so display:none lets the results list reflow. The card itself if it is not in an li. */
+function hideTarget(el: Element): HTMLElement {
+  const li = el.closest("li");
+  return (li as HTMLElement | null) ?? (el as HTMLElement);
+}
+
+let showAllOverride = false;
+
+function applySearchFilter(results: Listing[]) {
+  const byKey = new Map(results.map((l) => [l.key, l]));
+  const cards = cardElements();
+  // Never hide similar-homes cards on a listing page.
+  if (isDetailPage()) {
+    for (const { el } of cards) hideTarget(el).classList.remove("bf-hidden");
+    document.getElementById("bf-search-banner")?.remove();
+    return;
+  }
+  const filtering = assumptions.searchFilterOn && !showAllOverride;
+  let total = 0;
+  let shown = 0;
+  for (const { key, el } of cards) {
+    const q = quickRatio(byKey.get(key) ?? {});
+    const hide = filtering && hideSearchCard(q?.ratio, assumptions);
+    hideTarget(el).classList.toggle("bf-hidden", hide);
+    total += 1;
+    if (!hide) shown += 1;
+  }
+  paintBanner(shown, total);
+}
+
+function bannerHost(): Element | null {
+  const list =
+    document.getElementById("search-page-list-container") ??
+    document.querySelector("[data-testid='search-page-list-container']");
+  if (list) return list;
+  return document.querySelector("ul[data-c11n-component='List.Root']")?.parentElement ?? null;
+}
+
+function paintBanner(shown: number, total: number) {
+  const host = bannerHost();
+  const wanted = assumptions.searchFilterOn && total > 0 && !isDetailPage();
+  let bar = document.getElementById("bf-search-banner") as HTMLElement | null;
+  if (!wanted || !host) {
+    bar?.remove();
+    return;
+  }
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "bf-search-banner";
+    bar.className = "bf-banner";
+    bar.addEventListener("click", (ev) => {
+      const btn = (ev.target as HTMLElement | null)?.closest("[data-bf]") as HTMLElement | null;
+      if (!btn) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const act = btn.dataset.bf;
+      if (act === "change") {
+        void chrome.runtime.sendMessage({ type: "OPEN_PANEL" }).catch(() => undefined);
+        return;
+      }
+      if (act === "show-all") showAllOverride = true;
+      if (act === "hide") showAllOverride = false;
+      schedule();
+    });
+  }
+  const min = formatRatio(assumptions.minRentRatio);
+  const text = showAllOverride
+    ? `Bargain Finder: showing all ${total} on this page`
+    : `Bargain Finder: showing ${shown} of ${total} on this page (min ${min})`;
+  const toggle = showAllOverride
+    ? `<button type="button" data-bf="hide">hide below ${min}</button>`
+    : `<button type="button" data-bf="show-all">show all</button>`;
+  const html = `${text} · <button type="button" data-bf="change">change</button> · ${toggle}`;
+  if (bar.innerHTML !== html) bar.innerHTML = html;
+  const header = host.querySelector(".search-page-list-header");
+  if (header && header.parentElement === host) {
+    if (bar.previousElementSibling !== header) header.after(bar);
+  } else if (bar.parentElement !== host || host.firstElementChild !== bar) {
+    host.prepend(bar);
+  }
+}
+
 function paintCard(current: Listing | undefined) {
   if (!isDetailPage() || !current) {
     paintDetailCard(undefined);
@@ -73,6 +156,7 @@ function publish(listing: Listing | null) {
 function tick() {
   const snap = readPage();
   paintPills(snap.results);
+  applySearchFilter(snap.results);
   const detail = isDetailPage();
   const current = detail ? snap.current : undefined;
   const sig = current ? [current.key, current.listPrice, current.rentZestimate, current.lat, current.lon, current.taxAnnual, current.units].join("|") : "";
@@ -104,6 +188,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.investSettings) {
     assumptions = normalizeAssumptions(changes.investSettings.newValue);
+    showAllOverride = false;
     schedule();
   }
   if (changes[OVERRIDES_KEY]) {

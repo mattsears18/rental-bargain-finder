@@ -19,3 +19,31 @@
 .bf-pill[data-tone="pass"] { background: #cfead8; border-color: #5ea674; color: #143d24; }
 .bf-pill[data-tone="near"] { background: #f6e7c1; border-color: #d2b36a; color: #5c4308; }
 .bf-pill[data-tone="fail"] { background: #f1f3f4; border-color: #c5c9ce; color: #5f6368; font-weight: 700; }
+
+/* Hide a filtered search-result card (the wrapping li) so the list reflows. */
+.bf-hidden { display: none !important; }
+
+.bf-banner {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #143d24;
+  color: #f4efe6;
+  font: 650 13px/1.4 system-ui, -apple-system, Segoe UI, sans-serif;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+.bf-banner button {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 750;
+  color: #cfead8;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.bf-banner button:hover, .bf-banner button:focus { color: #fff; }
