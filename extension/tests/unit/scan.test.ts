@@ -13,6 +13,9 @@ import {
   queryStateFromUrl,
   runPages,
   scoreListings,
+  scanCardInner,
+  scanHasView,
+  scanListTitle,
   searchKey,
   type Cached,
   type Obj,
@@ -191,5 +194,39 @@ describe("scoring and threshold", () => {
     expect(cacheFresh(c)).toBe(true);
     expect(cacheFresh({ at: Date.now() - 7 * 3600_000 } as Cached)).toBe(false);
     expect(cacheFresh(undefined)).toBe(false);
+  });
+});
+
+
+describe("on-page list copy and cards", () => {
+  const listings = listingsFromResults(realResults);
+  it("parses listing photos from the search JSON and puts them on the card", () => {
+    expect(listings.some((l) => l.photoUrl && l.photoUrl.startsWith("https://photos.zillowstatic.com/"))).toBe(true);
+    const scored = scoreListings(listings, { minRentRatio: 0.009 });
+    const withPhoto = scored.rows.find((r) => r.photoUrl);
+    expect(withPhoto).toBeTruthy();
+    const html = scanCardInner(withPhoto!);
+    expect(html).toContain(`src="${withPhoto!.photoUrl}"`);
+    expect(html).toMatch(/\$[\d,]+/);
+    expect(html).toContain(withPhoto!.address.split(",")[0]);
+    expect(html).toContain(withPhoto!.ratioPct!);
+    expect(html).toMatch(/cash flow/);
+    if (withPhoto!.beds != null) expect(html).toContain(`${withPhoto!.beds}</b> bds`);
+  });
+
+  it("writes a clear list heading and only treats a started scan as a results view", () => {
+    expect(scanListTitle({ status: "running", matched: 5, totalPages: 17, page: 8, minRatio: 0.01 })).toBe(
+      "Bargain Finder: 5 matches across 8 of 17 pages so far (min 1.00%)",
+    );
+    expect(scanListTitle({ status: "done", matched: 23, totalPages: 17, page: 17, minRatio: 0.01 })).toBe(
+      "Bargain Finder: 23 matches across all 17 pages (min 1.00%)",
+    );
+    expect(scanListTitle({ status: "done", matched: 1, totalPages: 3, page: 3, minRatio: 0.009 })).toBe(
+      "Bargain Finder: 1 match across all 3 pages (min 0.90%)",
+    );
+    expect(scanHasView({ status: "idle", scanned: 0, matched: 0, page: 0 })).toBe(false);
+    expect(scanHasView({ status: "running", scanned: 0, matched: 0, page: 0 })).toBe(true);
+    expect(scanHasView({ status: "done", scanned: 41, matched: 2, page: 17 })).toBe(true);
+    expect(scanHasView({ status: "error", scanned: 0, matched: 0, page: 0 })).toBe(false);
   });
 });

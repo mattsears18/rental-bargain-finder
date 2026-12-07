@@ -3,7 +3,7 @@
  * listing for rent ratio and keeping the ones at or above the minimum. No chrome APIs here, so it is unit-testable; the
  * content script (content/scan.ts) supplies fetch, storage and messaging.
  */
-import { normalizeAssumptions, scoreInvest, type InvestAssumptions, type RentSource } from "./invest";
+import { formatRatio, normalizeAssumptions, scoreInvest, type InvestAssumptions, type OnePct, type RentSource } from "./invest";
 import type { Listing } from "./types";
 
 export type Obj = Record<string, unknown>;
@@ -140,6 +140,9 @@ export interface ScanRow {
   baths?: number;
   sqft?: number;
   homeType?: string;
+  photoUrl?: string;
+  statusText?: string;
+  onePct?: OnePct;
 }
 
 export function zillowUrl(l: Listing): string | undefined {
@@ -168,6 +171,8 @@ export function scoreListings(
       baths: l.baths,
       sqft: l.livingAreaSqft,
       homeType: l.homeType,
+      photoUrl: l.photoUrl,
+      statusText: l.statusText,
     };
     const inv = l.listPrice
       ? scoreInvest({
@@ -190,7 +195,7 @@ export function scoreListings(
     }
     if (a.searchFilterOn !== false && inv.ratio < a.minRentRatio) continue;
     matched += 1;
-    rows.push({ ...base, rent: Math.round(inv.rent), ratio: inv.ratio, ratioPct: inv.ratioPct, cashFlow: Math.round(inv.cashFlow), rentSource: inv.rentSource });
+    rows.push({ ...base, rent: Math.round(inv.rent), ratio: inv.ratio, ratioPct: inv.ratioPct, cashFlow: Math.round(inv.cashFlow), rentSource: inv.rentSource, onePct: inv.onePct });
   }
   rows.sort((x, y) => (y.ratio ?? 0) - (x.ratio ?? 0) || (y.cashFlow ?? 0) - (x.cashFlow ?? 0));
   return { rows: [...rows, ...unrated], matched, noRent: unrated.length };
@@ -348,4 +353,56 @@ export function acsCouldMatch(l: Pick<Listing, "listPrice" | "units">, minRatio:
   if (!l.listPrice) return false;
   const units = l.units && l.units >= 2 ? Math.round(l.units) : 1;
   return l.listPrice * minRatio <= 4000 * units;
+}
+
+
+/** The heading shown above the on-page match list (and a short summary in the panel). */
+export function scanListTitle(s: Pick<ScanState, "status" | "matched" | "totalPages" | "page" | "minRatio">): string {
+  const min = formatRatio(s.minRatio);
+  const n = s.matched;
+  const noun = n === 1 ? "match" : "matches";
+  if (s.status === "running" || s.status === "estimating") {
+    const pages = s.totalPages ? `${Math.max(1, s.page || 1)} of ${s.totalPages} pages` : "the pages scanned so far";
+    return `Bargain Finder: ${n} ${noun} across ${pages} so far (min ${min})`;
+  }
+  if (s.status === "done") {
+    const pages = s.totalPages ? `all ${s.totalPages} pages` : "all pages";
+    return `Bargain Finder: ${n} ${noun} across ${pages} (min ${min})`;
+  }
+  const pages = s.totalPages && s.page ? `page ${s.page} of ${s.totalPages}` : "the pages scanned so far";
+  return `Bargain Finder: ${n} ${noun} so far (${pages}, min ${min})`;
+}
+
+const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+
+/** Inner HTML of one on-page match card (the wrapper is an <a href>). Pure, for tests. */
+export function scanCardInner(r: ScanRow): string {
+  const facts = [
+    r.beds != null ? `<b>${r.beds}</b> bds` : "",
+    r.baths != null ? `<b>${r.baths}</b> ba` : "",
+    r.sqft ? `<b>${r.sqft.toLocaleString("en-US")}</b> sqft` : "",
+  ].filter(Boolean).join(" <span class=\"bf-dot\">·</span> ");
+  const photo = r.photoUrl
+    ? `<img class="bf-scan-photo" src="${esc(r.photoUrl)}" alt="" loading="lazy" />`
+    : `<div class="bf-scan-photo bf-scan-photo-empty" aria-hidden="true"></div>`;
+  const cf = r.cashFlow;
+  const cfHtml = cf == null ? "" : `<span class="bf-scan-cf${cf < 0 ? " neg" : ""}">${cf < 0 ? "−" : "+"}$${Math.abs(cf).toLocaleString("en-US")}/mo cash flow</span>`;
+  const hoa = r.hoa ? `<span class="bf-scan-hoa">HOA ${money(r.hoa)}</span>` : "";
+  const pill = r.ratioPct
+    ? `<span class="bf-pill" data-tone="${r.onePct ?? ""}">${esc(r.ratioPct)}${r.onePct === "pass" ? " ✓" : ""}</span>`
+    : `<span class="bf-pill">no rent est.</span>`;
+  const status = r.statusText ? `<span class="bf-scan-status">${esc(r.statusText)}</span>` : "";
+  const rent = r.rent != null ? `<span class="bf-scan-rent">Rent ${money(r.rent)}${r.rentSource?.startsWith("acs") ? " (census)" : ""}</span>` : "";
+  return `${photo}<div class="bf-scan-body"><div class="bf-scan-price">${r.price != null ? money(r.price) : "—"}</div>
+    ${facts ? `<div class="bf-scan-facts">${facts}${status ? ` <span class="bf-dot">·</span> ${status}` : ""}</div>` : status ? `<div class="bf-scan-facts">${status}</div>` : ""}
+    <div class="bf-scan-addr">${esc(r.address)}</div>
+    <div class="bf-scan-meta">${pill}${rent}${cfHtml}${hoa}</div></div>`;
+}
+
+/** A scan that should take over the results column (started, running, or finished with something to show). */
+export function scanHasView(s: Pick<ScanState, "status" | "scanned" | "matched" | "page">): boolean {
+  if (s.status === "idle") return false;
+  if (s.status === "running" || s.status === "estimating" || s.status === "done") return true;
+  return s.scanned > 0 || s.matched > 0 || s.page > 0;
 }

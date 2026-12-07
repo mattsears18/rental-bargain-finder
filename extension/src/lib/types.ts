@@ -28,6 +28,10 @@ export interface Listing {
   propertyTaxRate?: number;
   /** Monthly HOA dues, already normalized from Zillow's fee + frequency. */
   hoaMonthly?: number;
+  /** Listing photo from the search card (imgSrc). */
+  photoUrl?: string;
+  /** Display status from the search card, e.g. "For sale by owner". */
+  statusText?: string;
   originalList?: number;
   priceCuts?: { amount: number; date?: string }[];
   description?: string;

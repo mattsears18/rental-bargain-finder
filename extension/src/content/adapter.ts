@@ -219,6 +219,8 @@ export function fromZillowObj(o: Obj, fallbackKey?: string): Listing | undefined
     taxAssessedValue: money(info.taxAssessedValue),
     propertyTaxRate: taxRateOf(info) ?? taxRateOf(o),
     hoaMonthly: parseHoaMonthly(info) ?? parseHoaMonthly(o),
+    photoUrl: typeof o.imgSrc === "string" && o.imgSrc.startsWith("http") ? o.imgSrc : typeof info.imgSrc === "string" && info.imgSrc.startsWith("http") ? info.imgSrc : undefined,
+    statusText: typeof o.statusText === "string" ? o.statusText : typeof info.statusText === "string" ? info.statusText : undefined,
     originalList: originalList ?? money(info.originalList ?? info.listPriceOriginal),
     priceCuts: cuts.length ? cuts : undefined,
     description: typeof info.description === "string" ? info.description : undefined,

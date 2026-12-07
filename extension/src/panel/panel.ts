@@ -3,7 +3,7 @@
  * no search results, no saved listings.
  */
 import { CF_DETAILS_KEY, DEFAULT_ASSUMPTIONS, ONE_PCT_LABEL, normalizeAssumptions, type InvestAssumptions, type InvestResult } from "../lib/invest";
-import { emptyScan, type ScanRow, type ScanState } from "../lib/scan";
+import { type ScanState } from "../lib/scan";
 import { analyzeProperty, curKey, money, OVERRIDES_KEY, pct1, pctInt, renderCashFlowDetails, signedMoney, type PropertyOverrides, type PropertyState, type PropertyView, type ReturnsView, type Row } from "../lib/property";
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -164,7 +164,6 @@ function renderHold(r: ReturnsView | undefined, st: PropertyState) {
 function render(view: PropertyView | undefined, st: PropertyState | undefined) {
   el("empty").hidden = !!view;
   el("property").hidden = !view;
-  paintPin(st);
   paintScan();
   if (!view) el<HTMLDetailsElement>("search-filter").open = true;
   if (!view || !st) {
@@ -240,23 +239,11 @@ function render(view: PropertyView | undefined, st: PropertyState | undefined) {
 // ---------- scan all pages ----------
 let scan: ScanState | undefined;
 let scanTab: number | undefined;
-let scanPainted = "";
 const scanKey = (id: number) => `scan:${id}`;
-const fmtMoney = (n: number | undefined) => (n == null ? "—" : `$${Math.round(n).toLocaleString("en-US")}`);
-const RENT_LABEL: Record<string, string> = { zillow: "Zillow rent", "zillow-per-unit": "Zillow rent × units", acs: "census rent est.", "acs-per-unit": "census rent est. × units" };
-const MAX_ROWS = 250;
-
-function rowHtml(r: ScanRow): string {
-  const cf = r.cashFlow;
-  const facts = [r.beds != null ? `${r.beds} bd` : "", r.baths != null ? `${r.baths} ba` : "", r.sqft ? `${r.sqft.toLocaleString("en-US")} sqft` : ""].filter(Boolean).join(" · ");
-  return `<li data-key="${esc(r.key)}"><div class="addr">${esc(r.address)}</div>
-    <div class="nums"><span class="ratio">${r.ratioPct ?? "no rent est."}</span><span>${fmtMoney(r.price)}</span>${r.rent != null ? `<span>rent ${fmtMoney(r.rent)}${r.rentSource?.startsWith("acs") ? " (census)" : ""}</span>` : ""}${cf != null ? `<span class="${cf < 0 ? "neg" : ""}">${cf < 0 ? "−" : "+"}$${Math.abs(cf).toLocaleString("en-US")}/mo cash flow</span>` : ""}${r.hoa ? `<span>HOA ${fmtMoney(r.hoa)}</span>` : ""}${facts ? `<span class="muted">${esc(facts)}</span>` : ""}</div>
-    <div class="acts"><button type="button" data-pin="${esc(r.key)}">Open here</button>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Zillow ↗</a>` : ""}</div></li>`;
-}
 
 function paintScan() {
   const sec = el("scan-section");
-  if (!scan || state) { sec.hidden = true; return; } // a property (opened or picked from the list) takes the panel
+  if (!scan || state) { sec.hidden = true; return; }
   sec.hidden = false;
   const s = scan!;
   const busy = s.status === "running" || s.status === "estimating";
@@ -278,34 +265,17 @@ function paintScan() {
     : s.status === "estimating" ? `${s.scanned} scanned · ${s.matched} matched so far (min ${min})`
     : s.status === "idle" ? `Minimum rent ratio ${min}. Change it under Search results below.`
     : `${s.status === "done" ? "Scanned" : s.status === "blocked" ? "Paused at" : "Stopped at"} ${s.status === "done" ? `${s.scanned} listings` : `page ${s.page}${of} (${s.scanned} listings)`} · ${s.matched} match min ${min}${s.noRent ? ` · ${s.noRent} with no rent estimate` : ""}${when}`;
-  el("scan-status").textContent = status;
+  const where = s.status === "idle" ? "" : " Matches are listed on the Zillow page.";
+  el("scan-status").textContent = status + (s.status === "idle" ? "" : where);
   const note = el("scan-note");
   note.hidden = !s.message;
   note.textContent = s.message ?? "";
-  // The list is only rebuilt when it changed (the panel re-renders every couple of seconds).
-  const sig = `${s.updatedAt}|${s.rows.length}|${s.status}`;
-  if (sig === scanPainted) return;
-  scanPainted = sig;
-  const list = el("scan-list");
-  list.innerHTML = s.rows.slice(0, MAX_ROWS).map(rowHtml).join("") + (s.rows.length > MAX_ROWS ? `<li class="muted small">Showing the best ${MAX_ROWS} of ${s.rows.length}. Raise the minimum ratio to narrow the list.</li>` : "");
-}
-
-function paintPin(st: PropertyState | undefined) {
-  const pinned = !!st?.pinned;
-  el("pin-bar").hidden = !pinned;
-  if (pinned && st) {
-    const a = el<HTMLAnchorElement>("pin-zillow");
-    const u = st.listing.url;
-    a.href = u ? (u.startsWith("http") ? u : `https://www.zillow.com${u}`) : "#";
-    a.hidden = !u;
-  }
 }
 
 async function loadScan(id: number) {
   if (scanTab !== id) {
     scanTab = id;
     scan = undefined;
-    scanPainted = "";
     const got = await chrome.storage.session.get(scanKey(id)).catch(() => ({}) as Record<string, unknown>);
     scan = got[scanKey(id)] as ScanState | undefined;
     // ask the page to publish (and to pick up a cached scan of this search)
@@ -428,16 +398,6 @@ el("reset").addEventListener("click", async () => {
 });
 el("scan-start").addEventListener("click", (ev) => scanCmd((ev.currentTarget as HTMLElement).dataset.act ?? "start"));
 el("scan-restart").addEventListener("click", () => scanCmd("rescan"));
-el("scan-list").addEventListener("click", (ev) => {
-  const key = (ev.target as HTMLElement).closest<HTMLElement>("[data-pin]")?.dataset.pin;
-  if (key) scanCmd("pin", { key });
-});
-el("pin-back").addEventListener("click", () => {
-  if (tabId == null) return;
-  void chrome.runtime.sendMessage({ type: "UNPIN", tabId }).catch(() => undefined);
-  state = undefined;
-  render(undefined, undefined);
-});
 el("retry").addEventListener("click", () => {
   if (tabId != null) void chrome.runtime.sendMessage({ type: "RETRY_LAND", tabId }).catch(() => undefined);
 });

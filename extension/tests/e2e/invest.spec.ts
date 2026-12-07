@@ -265,13 +265,19 @@ async function resetSettings() {
   await context.serviceWorkers()[0].evaluate(() => chrome.storage.local.remove(["investSettings", "scanCache"]));
 }
 
+const PAGINATION = `<nav class="search-pagination" data-testid="search-pagination" aria-label="Pagination"><a href="/lexington-ky/2_p/">2</a><button type="button" aria-label="Next page">Next</button></nav>`;
+
 async function openScanPage(url: string, onSearch: (page: number, body: Record<string, unknown>) => { status: number; body: string; type?: string }): Promise<{ page: Page; requests: number[] }> {
-  const html = fixture("lexington-search.html");
+  const html = fixture("lexington-search.html").replace("</body>", `${PAGINATION}</body>`);
+  const detail = fixture("lexington-detail.html");
   const requests: number[] = [];
   const page = await context.newPage();
   await page.route("https://www.zillow.com/**", (route) => {
     const req = route.request();
-    if (req.resourceType() === "document") return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html });
+    if (req.resourceType() === "document") {
+      const body = req.url().includes("/homedetails/") ? detail : html;
+      return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body });
+    }
     if (req.url().includes("async-create-search-page-state") && req.method() === "PUT") {
       const body = JSON.parse(req.postData() ?? "{}") as { searchQueryState: { pagination?: { currentPage?: number }; regionSelection?: unknown } };
       const n = body.searchQueryState.pagination?.currentPage ?? 1;
@@ -285,63 +291,87 @@ async function openScanPage(url: string, onSearch: (page: number, body: Record<s
   return { page, requests };
 }
 
-test("Scan all pages: pages through the search, lists matches best-first in the panel, caches, and opens a listing in the property view", async () => {
+test("Scan all pages: replaces Zillow's paged cards with on-page matches, hides pagination, caches, and a card opens the listing", async () => {
   test.setTimeout(120_000);
   await resetSettings();
   const make = scanFixture();
   const { page, requests } = await openScanPage("https://www.zillow.com/lexington-ky/", (n) => ({ status: 200, body: make(n, 3) }));
   await expect.poll(async () => page.locator(".bf-pill").count(), { timeout: 60_000 }).toBeGreaterThan(3);
   await expect(page.locator("#bf-search-banner [data-bf='scan']")).toHaveText("Scan all pages");
+  await expect(page.locator("[data-testid='search-pagination']")).toBeVisible();
   const panel = await panelFor("lexington-ky");
   await expect(panel.locator("#scan-section")).toBeVisible();
   await expect(panel.locator("#scan-start")).toHaveText("Scan all pages");
+  await expect(panel.locator("#scan-list")).toHaveCount(0);
 
   await page.locator("#bf-search-banner [data-bf='scan']").click();
+  // as soon as the scan starts: our list is in the column, Zillow's cards and pagination are gone
+  await expect(page.locator("#bf-scan-results")).toBeVisible();
+  await expect(page.locator("[data-testid='search-pagination']")).toBeHidden();
+  await expect(page.locator("ul.photo-cards")).toBeHidden();
+
+  // cards appear live, before every page has been fetched
+  await expect.poll(async () => page.locator("#bf-scan-results .bf-scan-card").count(), { timeout: 20_000 }).toBeGreaterThan(0);
+  expect(requests.length).toBeLessThan(3);
+
   await expect(panel.locator("#scan-status")).toContainText(/Scanned \d+ listings · \d+ match min 0\.9%/, { timeout: 60_000 });
   expect(requests).toEqual([1, 2, 3]);
-  const rows = await panel.locator("#scan-list li[data-key]").evaluateAll((els) =>
-    els.map((e) => ({ ratio: Number((e.querySelector(".ratio")?.textContent ?? "").replace("%", "")), text: e.textContent ?? "", href: e.querySelector("a")?.getAttribute("href") ?? "" })),
+  const rows = await page.locator("#bf-scan-results .bf-scan-card").evaluateAll((els) =>
+    els.map((e) => {
+      const a = e as HTMLAnchorElement;
+      return {
+        ratio: Number((a.querySelector(".bf-pill")?.textContent ?? "").replace(/[^0-9.]/g, "")),
+        text: a.textContent ?? "",
+        href: a.getAttribute("href") ?? "",
+        photo: a.querySelector("img")?.getAttribute("src") ?? "",
+      };
+    }),
   );
   expect(rows.length).toBeGreaterThanOrEqual(3);
-  expect(rows.length % 3).toBe(0); // the same 41 results renumbered on each of three pages
+  expect(rows.length % 3).toBe(0);
   expect(rows.every((r) => r.ratio >= 0.9)).toBe(true);
   expect([...rows].sort((a, b) => b.ratio - a.ratio).map((r) => r.ratio)).toEqual(rows.map((r) => r.ratio));
   expect(rows[0].text).toMatch(/\$[\d,]+/);
-  expect(rows[0].text).toMatch(/rent \$[\d,]+/);
   expect(rows[0].text).toMatch(/cash flow/);
-  expect(rows[0].href).toMatch(/^https:\/\/www\.zillow\.com\//);
-  // Zillow reports 900 results but serves 3 pages here: not the 20-page cap, so no cap warning
-  await expect(page.locator("#bf-search-banner")).toContainText(`all pages: ${rows.length} of`);
+  expect(rows[0].href).toMatch(/^https:\/\/www\.zillow\.com\/homedetails\//);
+  expect(rows.some((r) => /photos\.zillowstatic\.com/.test(r.photo))).toBe(true);
+  await expect(page.locator("#bf-scan-head")).toHaveText(new RegExp(`^Bargain Finder: ${rows.length} matches across all 3 pages \\(min 0\\.90%\\) · Rescan · Show Zillow results$`));
+  // the panel keeps a short summary, not the list
+  await expect(panel.locator("#scan-status")).toContainText("Matches are listed on the Zillow page");
+  await expect(panel.locator("#scan-list")).toHaveCount(0);
 
-  // the existing per-card hide filter still works alongside
+  // Show Zillow results restores the paged cards and pagination
+  await page.locator("#bf-scan-head [data-bf='show-zillow']").click();
+  await expect(page.locator("#bf-scan-results")).toBeHidden();
+  await expect(page.locator("[data-testid='search-pagination']")).toBeVisible();
+  await expect(page.locator("ul.photo-cards")).toBeVisible();
   expect(await page.locator("[data-bf-hide='1']").count()).toBeGreaterThan(0);
+  await expect(page.locator("#bf-search-banner")).toContainText("Show matches");
 
-  // cached: scanning the same search again does not hit Zillow
+  await page.locator("#bf-search-banner [data-bf='show-matches']").click();
+  await expect(page.locator("#bf-scan-results")).toBeVisible();
+  await expect(page.locator("[data-testid='search-pagination']")).toBeHidden();
+
+  // cached: reloading the same search shows the list without new requests
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect.poll(async () => page.locator(".bf-pill").count(), { timeout: 60_000 }).toBeGreaterThan(3);
-  await expect(page.locator("#bf-search-banner")).toContainText("all pages:", { timeout: 20_000 });
+  await expect(page.locator("#bf-scan-results .bf-scan-card")).toHaveCount(rows.length, { timeout: 60_000 });
   expect(requests).toEqual([1, 2, 3]);
 
-  // open a result in the single-property panel, then come back to the list
-  await panel.locator("#scan-list li button[data-pin]").first().click();
-  await expect(panel.locator("#property")).toBeVisible({ timeout: 20_000 });
-  await expect(panel.locator("#pin-bar")).toBeVisible();
-  await expect(panel.locator("#scan-section")).toBeHidden();
-  await panel.locator("#pin-back").click();
-  await expect(panel.locator("#scan-section")).toBeVisible();
-  await expect(panel.locator("#property")).toBeHidden();
+  // a match card opens the Zillow listing, like a normal result card
+  await page.locator("#bf-scan-results .bf-scan-card").first().click();
+  await expect(page).toHaveURL(/\/homedetails\//, { timeout: 20_000 });
   await page.close();
   await panel.close();
 });
 
-test("Scan all pages: a 403 pauses the scan, keeps partial results, says so, and Resume continues", async () => {
+test("Scan all pages: a 403 pauses the scan, keeps partial results on the page, says so, and Resume continues", async () => {
   test.setTimeout(120_000);
   await resetSettings();
   const make = scanFixture();
   let blocked = true;
   const qs = encodeURIComponent(JSON.stringify({ mapBounds: { west: -84.7, east: -84.3, south: 37.9, north: 38.2 }, filterState: { price: { max: 400000 } }, isMapVisible: true }));
   const { page, requests } = await openScanPage(`https://www.zillow.com/lexington-ky/?searchQueryState=${qs}`, (n, body) => {
-    expect((body.searchQueryState as { filterState: unknown }).filterState).toEqual({ price: { max: 400000 } }); // same search, paged
+    expect((body.searchQueryState as { filterState: unknown }).filterState).toEqual({ price: { max: 400000 } });
     return n === 2 && blocked ? { status: 403, body: "<html>blocked</html>", type: "text/html" } : { status: 200, body: make(n, 3) };
   });
   await expect.poll(async () => page.locator(".bf-pill").count(), { timeout: 60_000 }).toBeGreaterThan(3);
@@ -349,13 +379,15 @@ test("Scan all pages: a 403 pauses the scan, keeps partial results, says so, and
   await page.locator("#bf-search-banner [data-bf='scan']").click();
   await expect(panel.locator("#scan-note")).toContainText(/blocked|human-check/i, { timeout: 60_000 });
   await expect(panel.locator("#scan-status")).toContainText("Paused at page 1");
-  expect(await panel.locator("#scan-list li[data-key]").count()).toBeGreaterThan(0); // partial results kept
+  expect(await page.locator("#bf-scan-results .bf-scan-card").count()).toBeGreaterThan(0);
+  await expect(page.locator("[data-testid='search-pagination']")).toBeHidden();
   expect(requests).toEqual([1, 2]);
   await expect(panel.locator("#scan-start")).toHaveText("Resume");
   blocked = false;
   await panel.locator("#scan-start").click();
   await expect(panel.locator("#scan-status")).toContainText(/Scanned \d+ listings/, { timeout: 60_000 });
   expect(requests).toEqual([1, 2, 2, 3]);
+  await expect(page.locator("#bf-scan-head")).toContainText(/across all 3 pages/);
   await page.close();
   await panel.close();
 });

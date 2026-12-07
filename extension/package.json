@@ -1,6 +1,6 @@
 {
   "name": "bargain-finder",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "private": true,
   "type": "module",
   "description": "Personal Chrome extension that scores Zillow listings in Madison and Fayette Counties, KY.",

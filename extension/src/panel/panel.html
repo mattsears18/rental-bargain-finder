@@ -14,7 +14,7 @@
 
     <section class="settings scan" id="scan-section" hidden>
       <h2>Scan all pages</h2>
-      <p class="muted small" id="scan-help">Pages through every result of this Zillow search (as Zillow itself loads them), keeps homes at or above your minimum rent ratio, and lists them best first.</p>
+      <p class="muted small" id="scan-help">Pages through every result of this Zillow search and shows the matches in the results list on the page, best rent ratio first. Use “Show Zillow results” on the page to get the paged cards back.</p>
       <div class="scan-actions">
         <button type="button" id="scan-start" class="primary">Scan all pages</button>
         <button type="button" id="scan-restart" hidden>Start over</button>
@@ -22,7 +22,6 @@
       <progress id="scan-bar" hidden></progress>
       <p class="small" id="scan-status"></p>
       <p class="note warn-rent" id="scan-note" hidden></p>
-      <ol class="scan-list" id="scan-list"></ol>
     </section>
 
     <section class="settings" id="search-filter-section">
@@ -40,11 +39,6 @@
     <main id="empty" class="empty">
       <p id="empty-text">Open a listing on Zillow to see its numbers.</p>
     </main>
-
-    <div class="pin-bar" id="pin-bar" hidden>
-      <button type="button" class="link" id="pin-back">← Back to scan results</button>
-      <a id="pin-zillow" href="#" target="_blank" rel="noopener noreferrer">Open on Zillow ↗</a>
-    </div>
 
     <main id="property" hidden>
       <section class="hero" id="hero">

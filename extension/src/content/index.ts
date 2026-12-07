@@ -4,6 +4,7 @@ import { ONE_PCT_LABEL, formatRatio, hideSearchCard, normalizeAssumptions, quick
 import { analyzeProperty, OVERRIDES_KEY, type PropertyOverrides, type PropertyState } from "../lib/property";
 import type { Listing } from "../lib/types";
 import { initScan, isScanning, listingFor, noteRequest, rescoreAndPublish, scanState, startScan, stopScan, syncWithSearch } from "./scan";
+import { beginMatchView, paintScanResults, showMatchResults, showZillowResults, wantsMatchView } from "./results";
 
 let assumptions: InvestAssumptions = normalizeAssumptions(undefined);
 let state: PropertyState | undefined;
@@ -128,22 +129,22 @@ function scanBannerHtml(): string {
   const of = sc.totalPages ? ` of ${sc.totalPages}` : "";
   if (sc.status === "running" || sc.status === "estimating") {
     const what = sc.status === "estimating" ? "estimating rents" : `scanning page ${Math.max(1, sc.page + 1)}${of}`;
-    return `<span class="bf-scan">${what} · ${sc.matched} matched</span> ${btn("stop", "stop")} · ${btn("view", "view")}`;
+    return `<span class="bf-scan">${what} · ${sc.matched} matched</span> ${btn("stop", "stop")} · ${btn("show-matches", "Show matches")}`;
   }
   if (sc.status === "done" || sc.status === "stopped" || sc.status === "blocked" || sc.status === "error") {
     const head =
       sc.status === "done"
-        ? `<span class="bf-scan">all pages: ${sc.matched} of ${sc.scanned} match</span>`
+        ? `<span class="bf-scan">${sc.matched} matches across all pages</span>`
         : `<span class="bf-scan">scan ${sc.status === "blocked" ? "paused" : sc.status} at page ${sc.page}${of}: ${sc.matched} matched so far</span>`;
     const again = sc.status === "done" ? btn("rescan", "rescan") : btn("resume", "resume");
-    return `${head} ${btn("view", "view list")} · ${again}`;
+    return `${head} ${btn("show-matches", "Show matches")} · ${again}`;
   }
   return btn("scan", "Scan all pages");
 }
 
 function paintBanner(shown: number, total: number) {
   const host = bannerHost();
-  const wanted = assumptions.searchFilterOn !== false && total > 0 && !isDetailPage();
+  const wanted = assumptions.searchFilterOn !== false && total > 0 && !isDetailPage() && !wantsMatchView(scanState());
   let bar = document.getElementById("bf-search-banner") as HTMLElement | null;
   if (!wanted || !host) {
     bar?.remove();
@@ -159,22 +160,32 @@ function paintBanner(shown: number, total: number) {
       ev.preventDefault();
       ev.stopPropagation();
       const act = btn.dataset.bf;
-      if (act === "change" || act === "view") {
+      if (act === "change") {
         void chrome.runtime.sendMessage({ type: "OPEN_PANEL" }).catch(() => undefined);
         return;
       }
       if (act === "scan" || act === "resume") {
-        void chrome.runtime.sendMessage({ type: "OPEN_PANEL" }).catch(() => undefined);
+        beginMatchView();
         void startScan();
         return;
       }
       if (act === "rescan") {
-        void chrome.runtime.sendMessage({ type: "OPEN_PANEL" }).catch(() => undefined);
+        beginMatchView();
         void startScan({ fresh: true });
         return;
       }
       if (act === "stop") {
         stopScan();
+        return;
+      }
+      if (act === "show-zillow") {
+        showZillowResults();
+        schedule();
+        return;
+      }
+      if (act === "show-matches") {
+        showMatchResults();
+        schedule();
         return;
       }
       if (act === "show-all") showAllOverride = true;
@@ -241,6 +252,7 @@ function tick() {
   const snap = readPage();
   paintPills(snap.results);
   applySearchFilter(snap.results);
+  paintScanResults(scanState());
   const detail = isDetailPage();
   const current = detail ? snap.current : undefined;
   const sig = current ? [current.key, current.listPrice, current.rentZestimate, current.hoaMonthly, current.lat, current.lon, current.taxAnnual, current.units].join("|") : "";
@@ -275,9 +287,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       return false;
     }
     const cmd = msg.cmd as string;
-    if (cmd === "start" || cmd === "resume") void startScan();
-    else if (cmd === "rescan") void startScan({ fresh: true });
+    if (cmd === "start" || cmd === "resume") { beginMatchView(); void startScan(); }
+    else if (cmd === "rescan") { beginMatchView(); void startScan({ fresh: true }); }
     else if (cmd === "stop") stopScan();
+    else if (cmd === "show-zillow") showZillowResults();
+    else if (cmd === "show-matches") showMatchResults();
     else if (cmd === "pin") {
       const listing = listingFor(String(msg.key));
       if (listing) void chrome.runtime.sendMessage({ type: "PIN_LISTING", listing }).catch(() => undefined);
@@ -318,5 +332,17 @@ chrome.storage.local
   })
   .catch(() => undefined)
   .finally(() => tick());
+document.addEventListener("click", (ev) => {
+  const btn = (ev.target as HTMLElement | null)?.closest("#bf-scan-head [data-bf]") as HTMLElement | null;
+  if (!btn) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const act = btn.dataset.bf;
+  if (act === "scan" || act === "resume") { beginMatchView(); void startScan(); }
+  else if (act === "rescan") { beginMatchView(); void startScan({ fresh: true }); }
+  else if (act === "stop") stopScan();
+  else if (act === "show-zillow") { showZillowResults(); schedule(); }
+  else if (act === "show-matches") { showMatchResults(); schedule(); }
+}, true);
 new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
 setInterval(tick, 2000);

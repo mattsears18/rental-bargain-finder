@@ -1,4 +1,4 @@
-# Bargain Finder 2.4.0
+# Bargain Finder 2.4.1
 
 Chrome extension (MV3, TypeScript, esbuild) for a real estate investor browsing Zillow. It answers one question about the
 listing you have open: **what is the rent-to-price ratio, and does the deal work?** Personal use only.
@@ -38,22 +38,7 @@ item so the grid reflows). Listings with no rent estimate are hidden too, unless
 rent estimate.” A sticky banner at the top of the results list shows `showing 7 of 41 on this page (min 0.90%)` with
 **change** (opens the side panel) and **show all**. The filter re-applies when Zillow re-renders or paginates. Cards are hidden with an inline `display: none !important` (Zillow's own `!important` display utilities can beat a stylesheet class alone).
 
-**Scan all pages** (2.4.0). The banner on a search page has a **Scan all pages** button (also in the side panel's "Scan all
-pages" section). It asks Zillow's own search endpoint (`PUT /async-create-search-page-state`, the request the page itself
-makes when you pan or paginate) for result pages 1..N of *the search you are looking at* (same region, map bounds,
-filters and sort), one request at a time with a 1.4-2.6 s gap, using your logged-in session. It never clicks through
-pages. Each listing is scored (Zillow Rent Zestimate or unit rents; homes with no Zillow rent get the census ACS median-rent
-fallback, capped at 150 lookups per scan) and those at or above the minimum ratio appear in the panel, best ratio first, with
-address, price, rent, ratio, monthly cash flow, HOA and a Zillow link. **Open here** shows that listing in the normal
-single-property panel (with **Back to scan results**). Progress reads `Scanning page 3 of 20 · 123 scanned · 9 matched`
-with **Stop**. Results are cached per search (region + bounds + filters) for 6 hours in `chrome.storage.local`, so
-re-opening the same search, or changing the minimum ratio, does not re-fetch; a stopped or blocked scan resumes from the
-next page. Limits: Zillow serves at most 20 pages (~41 each, ~820 listings) per search; if the search has more, the panel says
-to zoom the map in or narrow the filters. HTTP 429/5xx are retried with backoff (4 s, 9 s, 20 s); a 403, captcha page or
-sign-in wall pauses the scan, keeps what was found, and says so (clear the check on Zillow, then **Resume**). A full 20-page
-scan takes roughly 45-60 seconds.
-
-HOA dues (from `monthlyHoaFee`, `resoFacts.hoaFee` / `associationFee` with frequency, or the visible "HOA $X/mo" fact) are a monthly expense in cash flow, cap rate, cash-on-cash, IRR, profit, and the target-cash-flow max offer. The rent-to-price ratio and 1% max offer stay gross. A small HOA marker appears on the search pill when dues are known. Condos, townhomes, co-ops and TICs without a figure are marked "HOA unknown." An expandable Cash flow details block (collapsed by default, remembered) shows every line of the math on the card and in the side panel. Rents that look like a building-level Zestimate (above ~$4/sqft, or above 1% of price in a high-cost area) get a warning.
+**Scan all pages** (2.4.1). The banner on a search page has a **Scan all pages** button (also in the side panel). It asks Zillow's own search endpoint (`PUT /async-create-search-page-state`, the request the page itself makes when you pan or paginate) for result pages 1..N of *the search you are looking at* (same region, map bounds, filters and sort), one request at a time with a 1.4–2.6 s gap, using your logged-in session. It never clicks through pages. Each listing is scored (Zillow Rent Zestimate or unit rents; homes with no Zillow rent get the census ACS median-rent fallback, capped at 150 lookups per scan). Matches at or above the minimum ratio appear **in Zillow's results column**, as cards (photo, price, beds/baths/sqft, address, ratio badge, cash flow) sorted best ratio first, added live as pages come in. A header reads `Bargain Finder: 23 matches across all 17 pages (min 1.00%) · Show Zillow results`. Clicking a card opens the listing like a normal Zillow card. **Show Zillow results** restores Zillow's paged cards and pagination; **Show matches** brings our list back. While the list is showing, Zillow's pagination is hidden (and stays hidden if Zillow re-renders). The side panel keeps only Scan / Stop and a short progress summary, not the list. Results are cached per search (region + bounds + filters) for 6 hours, so re-opening the same search, or changing the minimum ratio, does not re-fetch; a stopped or blocked scan resumes from the next page. Limits: Zillow serves at most 20 pages (~41 each, ~820 listings) per search; if the search has more, the panel says to zoom the map in or narrow the filters. HTTP 429/5xx are retried with backoff (4 s, 9 s, 20 s); a 403, captcha page or sign-in wall pauses the scan, keeps what was found, and says so (clear the check on Zillow, then **Resume**). A full 20-page scan takes roughly 45–60 seconds.
 
 ## Rent
 

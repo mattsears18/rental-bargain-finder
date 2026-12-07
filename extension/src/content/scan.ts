@@ -195,6 +195,11 @@ export async function startScan(opts: { fresh?: boolean } = {}) {
   }
   const key = searchKey(qs);
   lastSeenKey = key;
+  // Flip the results column over immediately (hide pagination, show our list) while the first page is in flight.
+  if (state.status !== "running") {
+    state = { ...emptyScan(a.minRentRatio), status: "running", searchKey: key, page: 0, totalPages: hint?.totalPages ?? state.totalPages, rows: state.searchKey === key ? state.rows : [] };
+    publish(true);
+  }
   let prior = await loadCache(key);
   if (!cacheFresh(prior)) prior = undefined;
   if (prior?.complete && !opts.fresh) {
