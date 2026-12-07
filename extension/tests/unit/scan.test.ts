@@ -15,7 +15,11 @@ import {
   scoreListings,
   scanCardInner,
   scanHasView,
+  scanHeadCounts,
+  scanHeadTitle,
   scanListTitle,
+  scanProgress,
+  sortScanRows,
   searchKey,
   type Cached,
   type Obj,
@@ -224,6 +228,19 @@ describe("on-page list copy and cards", () => {
     expect(scanListTitle({ status: "done", matched: 1, totalPages: 3, page: 3, minRatio: 0.009 })).toBe(
       "Bargain Finder: 1 match across all 3 pages (min 0.90%)",
     );
+    expect(scanHeadTitle({ status: "running", matched: 5, totalPages: 17, page: 8 })).toBe("Scanning page 9 of 17");
+    expect(scanHeadTitle({ status: "done", matched: 33, totalPages: 20, page: 20 })).toBe("Done: 33 matches across all 20 pages");
+    expect(scanHeadTitle({ status: "blocked", matched: 9, totalPages: 17, page: 8 })).toBe("Paused — Zillow asked for a human check");
+    expect(scanHeadTitle({ status: "stopped", matched: 9, totalPages: 17, page: 8 })).toBe("Stopped at page 8 of 17");
+    expect(scanProgress({ status: "running", page: 8, totalPages: 17 })).toEqual({ value: 8, max: 17 });
+    expect(scanProgress({ status: "done", page: 17, totalPages: 17 })).toEqual({ value: 17, max: 17 });
+    expect(scanHeadCounts({ scanned: 328, matched: 9, minRatio: 0.009 })).toBe("328 scanned · 9 matches (min 0.90%)");
+    const mixed = sortScanRows([
+      { key: "b", address: "b", ratio: 0.01 },
+      { key: "a", address: "a", ratio: 0.02 },
+      { key: "c", address: "c" },
+    ]);
+    expect(mixed.map((r) => r.key)).toEqual(["a", "b", "c"]);
     expect(scanHasView({ status: "idle", scanned: 0, matched: 0, page: 0 })).toBe(false);
     expect(scanHasView({ status: "running", scanned: 0, matched: 0, page: 0 })).toBe(true);
     expect(scanHasView({ status: "done", scanned: 41, matched: 2, page: 17 })).toBe(true);

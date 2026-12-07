@@ -63,7 +63,14 @@ describe("on-page scan results", () => {
     expect(nav.getAttribute("data-bf-scan-hide")).toBe("1");
     const root = document.getElementById("bf-scan-results")!;
     expect(root.hidden).toBe(false);
-    expect(root.querySelector("#bf-scan-head")!.textContent).toBe("Bargain Finder: 2 matches across all 17 pages (min 1.00%) · Rescan · Show Zillow results");
+    const head = root.querySelector("#bf-scan-head") as HTMLElement;
+    expect(head.dataset.status).toBe("done");
+    expect(head.textContent).toContain("Done: 2 matches across all 17 pages");
+    expect(head.querySelector(".bf-scan-check")).toBeTruthy();
+    expect(head.querySelector(".bf-scan-spinner")).toBeFalsy();
+    expect(root.querySelector(".bf-scan-skel")).toBeFalsy();
+    expect(head.textContent).toMatch(/Rescan/);
+    expect(head.textContent).toMatch(/Show Zillow results/);
     const cards = [...root.querySelectorAll<HTMLAnchorElement>("a.bf-scan-card")];
     expect(cards.map((c) => c.dataset.key)).toEqual(["zpid:a", "zpid:b"]);
     expect(cards[0].href).toContain("/homedetails/a/");
@@ -112,5 +119,39 @@ describe("on-page scan results", () => {
     expect(ul.getAttribute("data-bf-scan-hide")).toBe("1");
     expect(nav.getAttribute("data-bf-scan-hide")).toBe("1");
     expect(document.getElementById("bf-scan-results")!.parentElement).toBe(host);
+  });
+
+  it("shows a spinner, page progress, live counts, a skeleton card, and Stop while scanning", () => {
+    beginMatchView();
+    paintScanResults(done({ status: "running", page: 8, totalPages: 17, scanned: 328, matched: 9, rows: done().rows }));
+    const head = document.getElementById("bf-scan-head")!;
+    expect(head.dataset.status).toBe("running");
+    expect(head.querySelector(".bf-scan-spinner")).toBeTruthy();
+    expect(head.textContent).toContain("Scanning page 9 of 17");
+    expect(head.textContent).toContain("328 scanned · 9 matches (min 1.00%)");
+    expect(head.textContent).toMatch(/Stop/);
+    const bar = head.querySelector("progress") as HTMLProgressElement;
+    expect(bar.max).toBe(17);
+    expect(bar.value).toBe(8);
+    const grid = document.getElementById("bf-scan-grid")!;
+    const kids = [...grid.children];
+    expect(kids.at(-1)?.classList.contains("bf-scan-skel")).toBe(true);
+    expect(kids.filter((el) => el.classList.contains("bf-scan-card")).map((el) => (el as HTMLElement).dataset.key)).toEqual(["zpid:a", "zpid:b"]);
+  });
+
+  it("styles captcha/blocked and stopped states distinctly from each other and from done", () => {
+    beginMatchView();
+    paintScanResults(done({ status: "blocked", page: 8, message: "Zillow showed a human-check (captcha) instead of results. Partial results kept; open Zillow, clear any check, then resume." }));
+    const head = document.getElementById("bf-scan-head")!;
+    expect(head.dataset.status).toBe("blocked");
+    expect(head.textContent).toContain("Paused — Zillow asked for a human check");
+    expect(head.textContent).toMatch(/human-check|captcha/i);
+    expect(head.textContent).toMatch(/Resume/);
+    expect(head.querySelector(".bf-scan-spinner")).toBeFalsy();
+    expect(document.querySelector(".bf-scan-skel")).toBeFalsy();
+    paintScanResults(done({ status: "stopped", page: 8, message: "Stopped. Partial results kept; press Resume to continue." }));
+    expect(head.dataset.status).toBe("stopped");
+    expect(head.textContent).toContain("Stopped at page 8 of 17");
+    expect(head.dataset.status).not.toBe("blocked");
   });
 });

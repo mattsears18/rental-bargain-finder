@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Bargain Finder",
-  "version": "2.4.1",
+  "version": "2.4.2",
   "description": "Rent-to-price ratio, 1% rule, cash flow and flood zone for the Zillow listing you have open, plus a rent-ratio pill on search cards, a filter that hides cards below a minimum ratio, a \"Scan all pages\" button that lists every matching result of a search in Zillow's results column, and HOA dues in the cash-flow math. Personal use only.",
   "icons": {
     "16": "icons/icon16.png",

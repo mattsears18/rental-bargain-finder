@@ -291,6 +291,24 @@ async function openScanPage(url: string, onSearch: (page: number, body: Record<s
   return { page, requests };
 }
 
+async function cardLayout(page: Page, width: number) {
+  return page.evaluate((w) => {
+    const root = document.getElementById("bf-scan-results") as HTMLElement;
+    const prev = root.style.width;
+    root.style.width = `${w}px`;
+    void root.offsetWidth;
+    const cards = [...root.querySelectorAll<HTMLElement>(".bf-scan-card")].map((el) => el.getBoundingClientRect());
+    const img = root.querySelector(".bf-scan-photo") as HTMLElement | null;
+    const photo = img?.getBoundingClientRect();
+    const cs = img ? getComputedStyle(img) : undefined;
+    const photoW = photo?.width || img?.clientWidth || 0;
+    const photoH = photo?.height || (photoW ? photoW * 10 / 16 : 0);
+    root.style.width = prev;
+    const row = cards.filter((c) => Math.abs(c.top - cards[0].top) < 10);
+    return { cols: row.length, cardW: cards[0]?.width ?? 0, photoW, photoH, aspect: cs?.aspectRatio ?? "", maxH: cs?.maxHeight ?? "" };
+  }, width);
+}
+
 test("Scan all pages: replaces Zillow's paged cards with on-page matches, hides pagination, caches, and a card opens the listing", async () => {
   test.setTimeout(120_000);
   await resetSettings();
@@ -313,6 +331,13 @@ test("Scan all pages: replaces Zillow's paged cards with on-page matches, hides 
   // cards appear live, before every page has been fetched
   await expect.poll(async () => page.locator("#bf-scan-results .bf-scan-card").count(), { timeout: 20_000 }).toBeGreaterThan(0);
   expect(requests.length).toBeLessThan(3);
+  // loading indicator is on the page, not only in the side panel
+  await expect(page.locator("#bf-scan-head .bf-scan-spinner")).toBeVisible();
+  await expect(page.locator("#bf-scan-head")).toContainText(/Scanning page \d+/);
+  await expect(page.locator("#bf-scan-head progress")).toBeVisible();
+  await expect(page.locator("#bf-scan-head")).toContainText(/scanned · .+ match/);
+  await expect(page.locator("#bf-scan-head [data-bf='stop']")).toBeVisible();
+  await expect(page.locator("#bf-scan-grid .bf-scan-skel")).toBeVisible();
 
   await expect(panel.locator("#scan-status")).toContainText(/Scanned \d+ listings · \d+ match min 0\.9%/, { timeout: 60_000 });
   expect(requests).toEqual([1, 2, 3]);
@@ -335,7 +360,22 @@ test("Scan all pages: replaces Zillow's paged cards with on-page matches, hides 
   expect(rows[0].text).toMatch(/cash flow/);
   expect(rows[0].href).toMatch(/^https:\/\/www\.zillow\.com\/homedetails\//);
   expect(rows.some((r) => /photos\.zillowstatic\.com/.test(r.photo))).toBe(true);
-  await expect(page.locator("#bf-scan-head")).toHaveText(new RegExp(`^Bargain Finder: ${rows.length} matches across all 3 pages \\(min 0\\.90%\\) · Rescan · Show Zillow results$`));
+  await expect(page.locator("#bf-scan-head")).toContainText(new RegExp(`Done: ${rows.length} matches across all 3 pages`));
+  await expect(page.locator("#bf-scan-head .bf-scan-check")).toBeVisible();
+  await expect(page.locator("#bf-scan-grid .bf-scan-skel")).toHaveCount(0);
+  // 2-column grid in the usual ~415px results column; more columns when the list is wider
+  const at415 = await cardLayout(page, 415);
+  expect(at415.cols).toBe(2);
+  expect(at415.photoH).toBeGreaterThan(80);
+  expect(at415.photoH).toBeLessThanOrEqual(200);
+  expect(at415.photoW).toBeLessThan(250);
+  expect(at415.aspect.replace(/\s/g, "")).toBe("16/10");
+  expect(at415.maxH).toBe("200px");
+  expect(at415.photoH / at415.photoW).toBeCloseTo(10 / 16, 1);
+  const at800 = await cardLayout(page, 800);
+  expect(at800.cols).toBeGreaterThanOrEqual(3);
+  const at320 = await cardLayout(page, 320);
+  expect(at320.cols).toBe(1);
   // the panel keeps a short summary, not the list
   await expect(panel.locator("#scan-status")).toContainText("Matches are listed on the Zillow page");
   await expect(panel.locator("#scan-list")).toHaveCount(0);
@@ -379,6 +419,8 @@ test("Scan all pages: a 403 pauses the scan, keeps partial results on the page, 
   await page.locator("#bf-search-banner [data-bf='scan']").click();
   await expect(panel.locator("#scan-note")).toContainText(/blocked|human-check/i, { timeout: 60_000 });
   await expect(panel.locator("#scan-status")).toContainText("Paused at page 1");
+  await expect(page.locator("#bf-scan-head")).toHaveAttribute("data-status", "blocked");
+  await expect(page.locator("#bf-scan-head")).toContainText("Paused — Zillow asked for a human check");
   expect(await page.locator("#bf-scan-results .bf-scan-card").count()).toBeGreaterThan(0);
   await expect(page.locator("[data-testid='search-pagination']")).toBeHidden();
   expect(requests).toEqual([1, 2]);
@@ -387,7 +429,7 @@ test("Scan all pages: a 403 pauses the scan, keeps partial results on the page, 
   await panel.locator("#scan-start").click();
   await expect(panel.locator("#scan-status")).toContainText(/Scanned \d+ listings/, { timeout: 60_000 });
   expect(requests).toEqual([1, 2, 2, 3]);
-  await expect(page.locator("#bf-scan-head")).toContainText(/across all 3 pages/);
+  await expect(page.locator("#bf-scan-head")).toContainText(/Done: \d+ matches across all 3 pages/);
   await page.close();
   await panel.close();
 });

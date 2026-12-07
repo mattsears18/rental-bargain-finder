@@ -3,8 +3,16 @@
  * pagination hidden while it is showing, restored when the user clicks "Show Zillow results". Re-applied after React
  * re-renders (the content script already observes the document).
  */
-import { formatRatio } from "../lib/invest";
-import { scanCardInner, scanHasView, scanListTitle, type ScanRow, type ScanState } from "../lib/scan";
+import {
+  scanCardInner,
+  scanHasView,
+  scanHeadCounts,
+  scanHeadTitle,
+  scanProgress,
+  sortScanRows,
+  type ScanRow,
+  type ScanState,
+} from "../lib/scan";
 import { isDetailPage } from "./card";
 
 const ROOT_ID = "bf-scan-results";
@@ -32,7 +40,15 @@ function ensureStyle() {
   if (document.getElementById(STYLE_ID)) return;
   const s = document.createElement("style");
   s.id = STYLE_ID;
-  s.textContent = `html [${HIDE}="1"], html [${HIDE}="1"][style] { display: none !important; }`;
+  s.textContent = [
+    `html [${HIDE}="1"], html [${HIDE}="1"][style] { display: none !important; }`,
+    `#bf-scan-results { container-type: inline-size; container-name: bf-scan; }`,
+    `#bf-scan-results .bf-scan-grid { display: grid !important; grid-template-columns: 1fr !important; gap: 8px !important; }`,
+    `@container bf-scan (min-width: 400px) { #bf-scan-results .bf-scan-grid { grid-template-columns: repeat(2, 1fr) !important; } }`,
+    `@container bf-scan (min-width: 620px) { #bf-scan-results .bf-scan-grid { grid-template-columns: repeat(3, 1fr) !important; } }`,
+    `@container bf-scan (min-width: 840px) { #bf-scan-results .bf-scan-grid { grid-template-columns: repeat(4, 1fr) !important; } }`,
+    `#bf-scan-results .bf-scan-photo { width: 100% !important; max-width: 100% !important; height: auto !important; max-height: 200px !important; aspect-ratio: 16 / 10 !important; object-fit: cover !important; object-position: center !important; display: block !important; }`,
+  ].join("\n");
   (document.documentElement || document.head || document.body).appendChild(s);
 }
 
@@ -109,13 +125,30 @@ function listHost(): HTMLElement | null {
 
 function headerHtml(s: ScanState): string {
   const btn = (act: string, label: string) => `<button type="button" data-bf="${act}">${label}</button>`;
-  const bits = [scanListTitle(s)];
   const busy = s.status === "running" || s.status === "estimating";
-  if (busy) bits.push(btn("stop", "Stop"));
-  else if (s.status === "done") bits.push(btn("rescan", "Rescan"));
-  else if (s.status === "stopped" || s.status === "blocked" || (s.status === "error" && s.scanned > 0)) bits.push(btn("resume", "Resume"));
-  bits.push(btn("show-zillow", "Show Zillow results"));
-  return bits.join(" · ");
+  const icon =
+    busy ? `<span class="bf-scan-spinner" aria-hidden="true"></span>`
+    : s.status === "done" ? `<span class="bf-scan-check" aria-hidden="true">✓</span>`
+    : s.status === "blocked" ? `<span class="bf-scan-pause-icon" aria-hidden="true">!</span>`
+    : s.status === "stopped" ? `<span class="bf-scan-pause-icon" aria-hidden="true">❚❚</span>`
+    : s.status === "error" ? `<span class="bf-scan-pause-icon" aria-hidden="true">!</span>`
+    : "";
+  const actions: string[] = [];
+  if (busy) actions.push(btn("stop", "Stop"));
+  else if (s.status === "done") actions.push(btn("rescan", "Rescan"));
+  else if (s.status === "stopped" || s.status === "blocked" || (s.status === "error" && s.scanned > 0)) actions.push(btn("resume", "Resume"));
+  actions.push(btn("show-zillow", "Show Zillow results"));
+  const bar = (() => {
+    if (!busy && s.status !== "blocked" && s.status !== "stopped") return "";
+    const { value, max } = scanProgress(s);
+    const label = s.totalPages ? `Page ${value} of ${max}` : `Page ${value}`;
+    return `<div class="bf-scan-progress-wrap"><progress class="bf-scan-progress" max="${max}" value="${value}" aria-label="${label}"></progress><span class="bf-scan-progress-label">${label}</span></div>`;
+  })();
+  const note = s.message && (s.status === "blocked" || s.status === "error" || s.status === "stopped")
+    ? `<p class="bf-scan-head-note">${s.message.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!)}</p>`
+    : "";
+  const counts = `<div class="bf-scan-counts">${scanHeadCounts(s)}</div>`;
+  return `<div class="bf-scan-head-row">${icon}<span class="bf-scan-title">${scanHeadTitle(s)}</span><span class="bf-scan-actions">${actions.join(" · ")}</span></div>${bar}${counts}${note}`;
 }
 
 function placeRoot(root: HTMLElement) {
@@ -135,10 +168,19 @@ function placeRoot(root: HTMLElement) {
   }
 }
 
-function syncCards(grid: HTMLElement, rows: ScanRow[]) {
+function makeSkeleton(): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "bf-scan-skel";
+  el.setAttribute("aria-hidden", "true");
+  el.innerHTML = `<div class="bf-scan-skel-photo"></div><div class="bf-scan-skel-body"><span></span><span></span><span></span></div>`;
+  return el;
+}
+
+function syncCards(grid: HTMLElement, rows: ScanRow[], skeleton: boolean) {
+  const sorted = sortScanRows(rows);
   const existing = new Map([...grid.querySelectorAll<HTMLAnchorElement>(":scope > a.bf-scan-card")].map((el) => [el.dataset.key ?? "", el]));
   let node: Element | null = grid.firstElementChild;
-  for (const row of rows) {
+  for (const row of sorted) {
     let el = existing.get(row.key);
     if (!el) {
       el = document.createElement("a");
@@ -157,10 +199,20 @@ function syncCards(grid: HTMLElement, rows: ScanRow[]) {
     existing.delete(row.key);
   }
   for (const el of existing.values()) el.remove();
+  const leftovers: Element[] = [];
   while (node) {
-    const next = node.nextElementSibling;
-    node.remove();
-    node = next;
+    leftovers.push(node);
+    node = node.nextElementSibling;
+  }
+  for (const el of leftovers) {
+    if (!(skeleton && el.classList.contains("bf-scan-skel"))) el.remove();
+  }
+  if (skeleton) {
+    let skel = grid.querySelector<HTMLElement>(":scope > .bf-scan-skel");
+    if (!skel) skel = makeSkeleton();
+    if (grid.lastElementChild !== skel) grid.appendChild(skel);
+  } else {
+    grid.querySelectorAll(":scope > .bf-scan-skel").forEach((el) => el.remove());
   }
 }
 
@@ -186,13 +238,17 @@ export function paintScanResults(state: ScanState) {
   }
   root.hidden = false;
   placeRoot(root);
+  root.dataset.status = state.status;
   const head = root.querySelector("#bf-scan-head") as HTMLElement | null;
   if (head) {
+    head.dataset.status = state.status;
+    head.setAttribute("role", "status");
+    head.setAttribute("aria-live", "polite");
     const html = headerHtml(state);
     if (head.innerHTML !== html) head.innerHTML = html;
   }
   const grid = root.querySelector("#bf-scan-grid") as HTMLElement | null;
-  if (grid) syncCards(grid, state.rows);
+  if (grid) syncCards(grid, state.rows, state.status === "running" || state.status === "estimating");
 }
 
 export const scanResultsRootId = ROOT_ID;

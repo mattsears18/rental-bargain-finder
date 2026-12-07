@@ -150,6 +150,11 @@ export function zillowUrl(l: Listing): string | undefined {
   return l.url.startsWith("http") ? l.url : `https://www.zillow.com${l.url}`;
 }
 
+/** Highest rent ratio first; listings with no ratio sink to the bottom. Always returns a new array. */
+export function sortScanRows(rows: ScanRow[]): ScanRow[] {
+  return [...rows].sort((x, y) => (y.ratio ?? -1) - (x.ratio ?? -1) || (y.cashFlow ?? 0) - (x.cashFlow ?? 0) || x.key.localeCompare(y.key));
+}
+
 /** Score every listing and keep those at or above the minimum ratio, best ratio first. Pure. */
 export function scoreListings(
   listings: Listing[],
@@ -197,8 +202,7 @@ export function scoreListings(
     matched += 1;
     rows.push({ ...base, rent: Math.round(inv.rent), ratio: inv.ratio, ratioPct: inv.ratioPct, cashFlow: Math.round(inv.cashFlow), rentSource: inv.rentSource, onePct: inv.onePct });
   }
-  rows.sort((x, y) => (y.ratio ?? 0) - (x.ratio ?? 0) || (y.cashFlow ?? 0) - (x.cashFlow ?? 0));
-  return { rows: [...rows, ...unrated], matched, noRent: unrated.length };
+  return { rows: [...sortScanRows(rows), ...unrated], matched, noRent: unrated.length };
 }
 
 /** Listings that need the census fallback: no Zillow rent figure at all. */
@@ -371,6 +375,49 @@ export function scanListTitle(s: Pick<ScanState, "status" | "matched" | "totalPa
   }
   const pages = s.totalPages && s.page ? `page ${s.page} of ${s.totalPages}` : "the pages scanned so far";
   return `Bargain Finder: ${n} ${noun} so far (${pages}, min ${min})`;
+}
+
+const matchNoun = (n: number) => (n === 1 ? "match" : "matches");
+
+/** Page currently being fetched (the next one after those already scored). */
+export function scanPageInFlight(s: Pick<ScanState, "status" | "page" | "totalPages">): number {
+  const done = Math.max(0, s.page || 0);
+  if (s.status === "done") return s.totalPages || done;
+  if (s.totalPages) return Math.min(s.totalPages, Math.max(1, done + (s.status === "running" ? 1 : 0)) || 1);
+  return Math.max(1, done + (s.status === "running" ? 1 : 0));
+}
+
+/** Progress bar value/max, filling by pages completed. */
+export function scanProgress(s: Pick<ScanState, "status" | "page" | "totalPages">): { value: number; max: number } {
+  const max = Math.max(1, s.totalPages || 20);
+  if (s.status === "done" || s.status === "estimating") return { value: max, max };
+  return { value: Math.min(max, Math.max(0, s.page || 0)), max };
+}
+
+/** Short title for the on-page results header (loading, done, paused, error). */
+export function scanHeadTitle(s: Pick<ScanState, "status" | "matched" | "totalPages" | "page">): string {
+  const n = s.matched;
+  const noun = matchNoun(n);
+  if (s.status === "running") {
+    const of = s.totalPages ? ` of ${s.totalPages}` : "";
+    return `Scanning page ${scanPageInFlight(s)}${of}`;
+  }
+  if (s.status === "estimating") return "Estimating rents for homes without a Zillow rent";
+  if (s.status === "done") {
+    const pages = s.totalPages ? `all ${s.totalPages} pages` : "all pages";
+    return `Done: ${n} ${noun} across ${pages}`;
+  }
+  if (s.status === "blocked") return "Paused — Zillow asked for a human check";
+  if (s.status === "stopped") {
+    const of = s.totalPages ? ` of ${s.totalPages}` : "";
+    return `Stopped at page ${Math.max(0, s.page)}${of}`;
+  }
+  if (s.status === "error") return "Scan ran into a problem";
+  return scanListTitle({ ...s, minRatio: 0 });
+}
+
+export function scanHeadCounts(s: Pick<ScanState, "scanned" | "matched" | "minRatio">): string {
+  return `${s.scanned.toLocaleString("en-US")} scanned · ${s.matched.toLocaleString("en-US")} ${matchNoun(s.matched)} (min ${formatRatio(s.minRatio)})`;
 }
 
 const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
