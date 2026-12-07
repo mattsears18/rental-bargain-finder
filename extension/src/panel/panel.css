@@ -90,3 +90,15 @@ button.link { background: none; border: none; color: var(--good); text-decoratio
 #search-filter-section .fields { grid-template-columns: 1fr; max-width: 16rem; }
 #search-filter .check { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); margin: 8px 0; }
 #search-filter .check input { width: auto; accent-color: var(--good); }
+
+.warn-rent { background: var(--mid-bg); color: var(--mid); }
+#hoa-line { margin: 6px 0 0; }
+.cf-details { margin: 10px 0 0; }
+.cf-details summary { cursor: pointer; font-weight: 700; color: var(--ink); }
+.cf-body { margin: 8px 0 0; display: grid; gap: 4px 0; }
+.cf-row { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; font-size: 13px; }
+.cf-row .l { color: var(--muted); }
+.cf-row .v { font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
+.cf-row .s { grid-column: 1 / -1; color: var(--muted); font-size: 11px; margin-top: -1px; }
+.cf-row.total { font-weight: 800; padding-top: 6px; border-top: 1px solid var(--line); }
+.hold-inputs { grid-template-columns: 1fr 1fr; }

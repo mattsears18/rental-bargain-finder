@@ -209,3 +209,22 @@ describe("search responses the page already received (map pan / zoom)", () => {
     expect(panned.results.some((l) => l.zpid === "900001")).toBe(false);
   });
 });
+
+
+describe("parseHoaMonthly", () => {
+  it("prefers monthlyHoaFee, then hoaFee/associationFee with frequency normalized to monthly", async () => {
+    vi.resetModules();
+    const { parseHoaMonthly, fromZillowObj, hoaFromDom } = await import("../../src/content/adapter");
+    expect(parseHoaMonthly({ monthlyHoaFee: 817 })).toBe(817);
+    expect(parseHoaMonthly({ resoFacts: { hoaFee: 817, hoaFeeFrequency: "Monthly" } })).toBe(817);
+    expect(parseHoaMonthly({ associationFee: 2400, associationFeeFrequency: "Annually" })).toBe(200);
+    expect(parseHoaMonthly({ hoaFee: 600, hoaFeeFrequency: "Quarterly" })).toBe(200);
+    expect(parseHoaMonthly({ hoaFee: "$1,200/year" })).toBe(100);
+    expect(parseHoaMonthly({ monthlyHoaFee: null, hoaFee: 0 })).toBeUndefined();
+    const l = fromZillowObj({ zpid: 1, price: 765000, monthlyHoaFee: 817, latitude: 37.7, longitude: -122.4 })!;
+    expect(l.hoaMonthly).toBe(817);
+    const { JSDOM } = await import("jsdom");
+    const dom = new JSDOM(`<div id="root">HOA fee $817/mo</div>`, { url: "https://www.zillow.com/homedetails/x/1_zpid/" });
+    expect(hoaFromDom(dom.window.document.getElementById("root")!)).toBe(817);
+  });
+});

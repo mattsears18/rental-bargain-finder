@@ -1,4 +1,4 @@
-# Bargain Finder 2.2.0
+# Bargain Finder 2.3.0
 
 Chrome extension (MV3, TypeScript, esbuild) for a real estate investor browsing Zillow. It answers one question about the
 listing you have open: **what is the rent-to-price ratio, and does the deal work?** Personal use only.
@@ -36,7 +36,9 @@ Zestimate). No network calls, no land checks, no pill when there is no rent. Car
 (default 0.90%, on by default, editable in Search results in the side panel) are hidden (`display: none` on the list
 item so the grid reflows). Listings with no rent estimate are hidden too, unless you turn on “Show listings without a
 rent estimate.” A sticky banner at the top of the results list shows `showing 7 of 41 on this page (min 0.90%)` with
-**change** (opens the side panel) and **show all**. The filter re-applies when Zillow re-renders or paginates.
+**change** (opens the side panel) and **show all**. The filter re-applies when Zillow re-renders or paginates. Cards are hidden with an inline `display: none !important` (Zillow's own `!important` display utilities can beat a stylesheet class alone).
+
+HOA dues (from `monthlyHoaFee`, `resoFacts.hoaFee` / `associationFee` with frequency, or the visible "HOA $X/mo" fact) are a monthly expense in cash flow, cap rate, cash-on-cash, IRR, profit, and the target-cash-flow max offer. The rent-to-price ratio and 1% max offer stay gross. A small HOA marker appears on the search pill when dues are known. Condos, townhomes, co-ops and TICs without a figure are marked "HOA unknown." An expandable Cash flow details block (collapsed by default, remembered) shows every line of the math on the card and in the side panel. Rents that look like a building-level Zestimate (above ~$4/sqft, or above 1% of price in a high-cost area) get a warning.
 
 ## Rent
 

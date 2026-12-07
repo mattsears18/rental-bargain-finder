@@ -36,6 +36,7 @@ function push(key: string) {
     if (k !== key) continue;
     void chrome.storage.session.set({ [curKey(tabId)]: st }).catch(() => undefined);
     void chrome.tabs.sendMessage(tabId, { type: "STATE", state: st }).catch(() => undefined);
+    void chrome.runtime.sendMessage({ type: "TAB_STATE", tabId, state: st }).catch(() => undefined);
   }
 }
 
@@ -140,6 +141,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "OPEN_PANEL") {
     if (tabId != null) void chrome.sidePanel.open({ tabId }).catch(() => undefined);
     sendResponse({ ok: true });
+    return true;
+  }
+  if (msg?.type === "GET_STATE") {
+    void (async () => {
+      let id: number | undefined = typeof msg.tabId === "number" ? msg.tabId : sender.tab?.id;
+      if (id == null) {
+        const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        id = tab?.id;
+      }
+      if (id == null) {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        id = tab?.id;
+      }
+      const key = id != null ? tabKey.get(id) : undefined;
+      sendResponse({ tabId: id, state: key ? states.get(key) : undefined });
+    })();
     return true;
   }
   if (msg?.type === "RETRY_LAND" && typeof msg.tabId === "number") {

@@ -4,7 +4,7 @@
  *
  * Model: buy at `price`, pay down + closing in cash, hold `holdYears`, then sell. Year by year: rent grows at
  * `rentGrowth`; vacancy, management and maintenance/capex are percentages of that rent; property tax and insurance grow at
- * `expenseGrowth`; the loan is a fixed-rate amortizing mortgage; the home value grows at `appreciation` from `startValue`.
+ * `expenseGrowth`; HOA dues (`hoaMonthly`, year 1) also grow at `expenseGrowth`; the loan is a fixed-rate amortizing mortgage; the home value grows at `appreciation` from `startValue`.
  * Exit: sale value minus `sellingCostPct` minus the remaining loan balance.
  */
 
@@ -72,6 +72,7 @@ export function irr(flows) {
  * @param {number} i.insuranceAnnual year-1 insurance, dollars
  * @param {number} i.vacancyPct @param {number} i.managementPct @param {number} i.maintenancePct fractions of rent
  * @param {number} i.downPaymentPct @param {number} i.interestRate @param {number} i.loanYears @param {number} i.closingPct
+ * @param {number} [i.hoaMonthly] year-1 HOA dues, dollars per month (grows with expenseGrowth)
  * @param {number} [i.rentGrowth] @param {number} [i.expenseGrowth] @param {number} [i.sellingCostPct] @param {number} [i.holdYears]
  * @param {number} i.appreciation annual home value growth (0.04 = 4%)
  * @param {number} [i.startValue] home value at purchase (defaults to price; a Zestimate above price is instant equity)
@@ -97,8 +98,9 @@ export function modelReturns(i) {
     const grow = Math.pow(1 + expenseGrowth, y - 1);
     const tax = i.taxAnnual * grow;
     const insurance = i.insuranceAnnual * grow;
+    const hoa = (i.hoaMonthly ?? 0) * 12 * grow;
     const variable = rent * (i.vacancyPct + i.managementPct + i.maintenancePct);
-    const expenses = tax + insurance + variable;
+    const expenses = tax + insurance + hoa + variable;
     const cashFlow = rent - expenses - debtAnnual;
     const balance = loanBalance(loan, i.interestRate, i.loanYears, y * 12);
     const value = startValue * Math.pow(1 + i.appreciation, y);
@@ -239,7 +241,7 @@ export const DEFAULT_DEAL_ASSUMPTIONS = {
 };
 
 /**
- * @param {{price: number, rent: number, zip?: string, zestimate?: number, taxAnnual?: number}} listing
+ * @param {{price: number, rent: number, zip?: string, zestimate?: number, taxAnnual?: number, hoaMonthly?: number}} listing
  * @param {object} [assumptions] partial DEFAULT_DEAL_ASSUMPTIONS
  * @param {object} [data] parsed appreciation.json
  * @returns {{appreciation: object, scenarios: object} | null} null when there is no price or rent
@@ -254,6 +256,7 @@ export function underwrite(listing, assumptions, data) {
       rentMonthly: listing.rent,
       taxAnnual: isNum(listing.taxAnnual) ? listing.taxAnnual : listing.price * a.taxRatePct,
       insuranceAnnual: listing.price * a.insurancePct,
+      hoaMonthly: isNum(listing.hoaMonthly) && listing.hoaMonthly > 0 ? listing.hoaMonthly : 0,
       vacancyPct: a.vacancyPct,
       managementPct: a.managementPct,
       maintenancePct: a.maintenancePct,

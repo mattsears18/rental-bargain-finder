@@ -2,8 +2,8 @@
  * Side panel: the one property open in the active Zillow tab, rent-to-price first. Nothing else lives here: no lists,
  * no search results, no saved listings.
  */
-import { DEFAULT_ASSUMPTIONS, ONE_PCT_LABEL, normalizeAssumptions, type InvestAssumptions, type InvestResult } from "../lib/invest";
-import { analyzeProperty, curKey, money, OVERRIDES_KEY, pct1, pctInt, signedMoney, type PropertyOverrides, type PropertyState, type PropertyView, type ReturnsView, type Row } from "../lib/property";
+import { CF_DETAILS_KEY, DEFAULT_ASSUMPTIONS, ONE_PCT_LABEL, normalizeAssumptions, type InvestAssumptions, type InvestResult } from "../lib/invest";
+import { analyzeProperty, curKey, money, OVERRIDES_KEY, pct1, pctInt, renderCashFlowDetails, signedMoney, type PropertyOverrides, type PropertyState, type PropertyView, type ReturnsView, type Row } from "../lib/property";
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -12,7 +12,14 @@ let tabId: number | undefined;
 let assumptions: InvestAssumptions = { ...DEFAULT_ASSUMPTIONS };
 let state: PropertyState | undefined;
 let overrides: Record<string, PropertyOverrides> = {};
-const analyze = () => (state ? analyzeProperty(state, assumptions, overrides[state.listing.key]) : undefined);
+let landWaitStarted = 0;
+let landWaitKey = "";
+const analyze = () => {
+  if (!state) return undefined;
+  if (state.listing.key !== landWaitKey) { landWaitKey = state.listing.key; landWaitStarted = Date.now(); }
+  const pendingSince = state.landState === "done" ? undefined : landWaitStarted || Date.now();
+  return analyzeProperty(state, assumptions, overrides[state.listing.key], { pendingSince, now: Date.now() });
+};
 
 type NumKey = Exclude<keyof InvestAssumptions, "appreciationOverride" | "zestimateStart" | "searchFilterOn" | "showNoRent" | "minRentRatio">;
 type Field = { key: NumKey; label: string; unit: "%" | "$" | "yrs"; step: string };
@@ -63,28 +70,34 @@ function renderStats(inv: InvestResult) {
       sub: inv.maxOfferTargetCf != null ? (inv.maxOfferTargetCf >= inv.listPrice ? "list price already meets it" : `${money(inv.listPrice - inv.maxOfferTargetCf)} below list`) : "at this rent and these assumptions",
     }),
   ].join("");
-  const line = (k: string, v: number, neg = true) => `<dt>${esc(k)}</dt><dd>${neg ? "−" : ""}${money(Math.abs(v))}</dd>`;
-  el("breakdown").innerHTML =
-    `<dt>Rent</dt><dd>${money(inv.rent)}</dd>` +
-    line("Property tax", inv.taxMonthly) +
-    line("Insurance", inv.insuranceMonthly) +
-    line("Vacancy", inv.vacancyMonthly) +
-    line("Management", inv.managementMonthly) +
-    line("Maintenance + capex", inv.maintenanceMonthly) +
-    line("Mortgage (P&I)", inv.debtMonthly) +
-    `<dt class="total">Cash flow</dt><dd class="total">${signedMoney(inv.cashFlow)}</dd>`;
 }
 
 async function saveOverrides() {
   if (!state) return;
   const offer = Number(el<HTMLInputElement>("offer").value);
   const appr = el<HTMLInputElement>("appr").value.trim();
+  const hoaRaw = el<HTMLInputElement>("hoa").value.trim();
   const next: PropertyOverrides = {};
   if (Number.isFinite(offer) && offer > 0) next.offer = offer;
   if (appr !== "" && Number.isFinite(Number(appr))) next.appreciation = Number(appr) / 100;
-  if (next.offer == null && next.appreciation == null) delete overrides[state.listing.key];
+  if (hoaRaw !== "" && Number.isFinite(Number(hoaRaw))) next.hoa = Math.max(0, Number(hoaRaw));
+  if (next.offer == null && next.appreciation == null && next.hoa == null) delete overrides[state.listing.key];
   else overrides[state.listing.key] = next;
   await chrome.storage.local.set({ [OVERRIDES_KEY]: overrides });
+}
+
+let cfDetailsOpen = false;
+void chrome.storage.local.get(CF_DETAILS_KEY).then((r) => { cfDetailsOpen = r[CF_DETAILS_KEY] === true; }).catch(() => undefined);
+
+function paintCfDetails(view: PropertyView) {
+  const wrap = el("cf-details-wrap");
+  wrap.innerHTML = renderCashFlowDetails(view.cashFlow, cfDetailsOpen);
+  const d = wrap.querySelector("details.cf-details") as HTMLDetailsElement | null;
+  if (!d) return;
+  d.addEventListener("toggle", () => {
+    cfDetailsOpen = d.open;
+    void chrome.storage.local.set({ [CF_DETAILS_KEY]: cfDetailsOpen }).catch(() => undefined);
+  });
 }
 
 const SCEN: { key: "conservative" | "expected" | "optimistic"; label: string }[] = [
@@ -140,9 +153,11 @@ function renderHold(r: ReturnsView | undefined, st: PropertyState) {
   offer.placeholder = money(st.listing.listPrice);
   if (document.activeElement !== appr) appr.value = ov?.appreciation != null ? String(+(ov.appreciation * 100).toFixed(3)) : "";
   appr.placeholder = `${(r.appreciation.expected * 100).toFixed(1)}`;
+  const hoa = el<HTMLInputElement>("hoa");
+  if (document.activeElement !== hoa) hoa.value = ov?.hoa != null ? String(ov.hoa) : "";
   el("appr-text").textContent = `${r.appreciation.text}. Scenarios: ${pct1(r.appreciation.conservative)} / ${pct1(r.appreciation.expected)} / ${pct1(r.appreciation.optimistic)} a year.`;
   el("hold-note").textContent = `Buy at ${money(r.purchasePrice)}${r.offerSet ? " (your offer)" : " (list)"}, rent and expenses grow, sell in year ${r.holdYears} after selling costs. A model, not a forecast.`;
-  el("hold-reset").hidden = !(ov?.offer || ov?.appreciation != null);
+  el("hold-reset").hidden = !(ov?.offer || ov?.appreciation != null || ov?.hoa != null);
 }
 
 function render(view: PropertyView | undefined, st: PropertyState | undefined) {
@@ -172,6 +187,7 @@ function render(view: PropertyView | undefined, st: PropertyState | undefined) {
     note.textContent = "Low confidence: Zillow has no rent estimate for this home, so this uses the census-tract median rent.";
     el("stats-section").hidden = false;
     renderStats(inv);
+    paintCfDetails(view);
   } else {
     el("ratio").textContent = "—";
     const tag = el("onepct");
@@ -184,8 +200,29 @@ function render(view: PropertyView | undefined, st: PropertyState | undefined) {
     note.hidden = view.landPending;
     note.textContent = l.listPrice ? "Zillow shows no Rent Zestimate or unit rents for this listing, so there is no rent ratio." : "No list price on this page.";
     el("stats-section").hidden = true;
+    el("cf-details-wrap").innerHTML = "";
     renderHold(undefined, st);
   }
+  const warning = el("rent-warning");
+  warning.hidden = !view.rentWarning;
+  warning.textContent = view.rentWarning ?? "";
+  const hoaLine = el("hoa-line");
+  if (view.hoaMonthly > 0) {
+    hoaLine.hidden = false;
+    hoaLine.textContent = `HOA ${money(view.hoaMonthly)}/mo${view.hoaSource === "override" ? " (your override)" : ""}`;
+  } else if (view.hoaUnknown) {
+    hoaLine.hidden = false;
+    hoaLine.textContent = "HOA unknown";
+  } else {
+    hoaLine.hidden = true;
+    hoaLine.textContent = "";
+  }
+  const hoaInput = el<HTMLInputElement>("hoa");
+  if (document.activeElement !== hoaInput && !view.returns) {
+    const ov = overrides[st.listing.key];
+    hoaInput.value = ov?.hoa != null ? String(ov.hoa) : "";
+  }
+  hoaInput.placeholder = l.hoaMonthly && l.hoaMonthly > 0 ? String(l.hoaMonthly) : view.hoaUnknown ? "unknown" : "0";
   const fl = el("flood");
   fl.textContent = `Flood: ${view.flood.text}`;
   fl.className = `flood ${view.flood.tone}`;
@@ -197,16 +234,48 @@ function render(view: PropertyView | undefined, st: PropertyState | undefined) {
   el("signals").innerHTML = rowsHtml(view.signals);
 }
 
-async function refresh() {
-  // ?tab=<id> pins the panel to one tab (used by the end-to-end tests); normally it follows the active tab.
+async function resolveTabId(): Promise<number | undefined> {
   const pinned = Number(new URLSearchParams(location.search).get("tab"));
-  const [tab] = pinned ? [{ id: pinned }] : await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  tabId = tab?.id;
-  state = undefined;
-  if (tabId != null) {
-    const got = await chrome.storage.session.get(curKey(tabId)).catch(() => ({}) as Record<string, unknown>);
-    state = got[curKey(tabId)] as PropertyState | undefined;
+  if (pinned) return pinned;
+  try {
+    const win = await chrome.windows.getCurrent();
+    if (win.id != null) {
+      const [tab] = await chrome.tabs.query({ active: true, windowId: win.id });
+      if (tab?.id != null) return tab.id;
+    }
+  } catch {
+    // current window may be unavailable in some side-panel contexts
   }
+  const [last] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (last?.id != null) return last.id;
+  const [cur] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return cur?.id;
+}
+
+async function loadStateFor(id: number): Promise<PropertyState | undefined> {
+  try {
+    const res = (await chrome.runtime.sendMessage({ type: "GET_STATE", tabId: id })) as { state?: PropertyState } | undefined;
+    if (res?.state) return res.state;
+  } catch {
+    // service worker may still be starting
+  }
+  const got = await chrome.storage.session.get(curKey(id)).catch(() => ({}) as Record<string, unknown>);
+  return got[curKey(id)] as PropertyState | undefined;
+}
+
+async function refresh() {
+  // ?tab=<id> pins the panel to one tab (used by the end-to-end tests); normally it follows the active tab
+  // in this window. Never clear a good state just because the side panel stole window focus.
+  const id = await resolveTabId();
+  if (id == null) {
+    if (tabId != null) {
+      const kept = await loadStateFor(tabId);
+      if (kept) { state = kept; render(analyze(), state); }
+    }
+    return;
+  }
+  tabId = id;
+  state = await loadStateFor(id);
   render(analyze(), state);
 }
 
@@ -225,6 +294,7 @@ function buildFields() {
   }
   el("offer").addEventListener("change", () => void saveOverrides());
   el("appr").addEventListener("change", () => void saveOverrides());
+  el("hoa").addEventListener("change", () => void saveOverrides());
   el("hold-reset").addEventListener("click", () => {
     if (!state) return;
     delete overrides[state.listing.key];
@@ -295,6 +365,14 @@ chrome.tabs.onUpdated.addListener((id, info) => {
   if (id === tabId && (info.status === "complete" || info.url)) void refresh();
 });
 chrome.windows?.onFocusChanged.addListener(() => void refresh());
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.type === "TAB_STATE" && typeof msg.tabId === "number" && (tabId == null || msg.tabId === tabId)) {
+    tabId = msg.tabId;
+    state = msg.state as PropertyState | undefined;
+    render(analyze(), state);
+  }
+});
+setInterval(() => void refresh(), 2000);
 
 buildFields();
 void chrome.storage.local.get(["investSettings", OVERRIDES_KEY]).then((r) => {

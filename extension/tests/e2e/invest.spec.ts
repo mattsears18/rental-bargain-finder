@@ -93,6 +93,14 @@ test("search cards get a small rent-ratio pill from page data only, none without
 
   await page.screenshot({ path: join(shots, "v2-search-filter.png") });
 
+  // Zillow's utility classes use !important display; the filter must still hide those cards.
+  await page.addStyleTag({ content: 'li, article, .c11n_list__item, [data-testid="property-card"] { display: grid !important; }' });
+  await expect.poll(async () => page.evaluate(() => {
+    const hidden = [...document.querySelectorAll('[data-bf-hide="1"]')];
+    return hidden.length > 0 && hidden.every((n) => getComputedStyle(n).display === "none");
+  })).toBe(true);
+
+
   // "show all" reveals every card without changing the saved setting; "hide below" puts the filter back
   await page.locator("#bf-search-banner [data-bf='show-all']").click();
   await expect.poll(async () => page.locator(".bf-hidden").count()).toBe(0);
@@ -124,7 +132,7 @@ test("a listing page shows the investor card (ratio first, flood last, no soil/s
   // flood result lands in the card
   await expect
     .poll(async () => page.evaluate(() => document.getElementById("bargain-finder-card-host")!.shadowRoot!.textContent ?? ""), { timeout: 90_000 })
-    .toMatch(/Flood: (Zone|no FEMA)/);
+    .toMatch(/Flood: (Zone|unavailable|no FEMA)/);
   const text = await page.evaluate(() => document.getElementById("bargain-finder-card-host")!.shadowRoot!.textContent ?? "");
   const order = ["rent / price", "1% ", "Est. rent", "Cash flow", "Cash-on-cash", "Cap rate", "Max offer for 1%", "5-yr IRR", "Flood:"].map((s) => text.indexOf(s));
   expect(order.every((i) => i >= 0)).toBe(true);
@@ -132,6 +140,10 @@ test("a listing page shows the investor card (ratio first, flood last, no soil/s
   expect(text).toMatch(/\d\.\d{2}%/);
   expect(text).toMatch(/Zillow Rent Zestimate/);
   expect(text).toMatch(/5-yr IRR \d+% \(\d+%–\d+%\)/);
+  expect(text).toContain("Cash flow details");
+  const cfOpen = await page.evaluate(() => (document.getElementById("bargain-finder-card-host")!.shadowRoot!.querySelector("details.cf-details") as HTMLDetailsElement | null)?.open);
+  expect(cfOpen).toBe(false);
+
   expect(text).not.toMatch(/septic|soil|slope|Bargain score|Quick/i);
   expect(await host.count()).toBe(1);
   await host.screenshot({ path: join(shots, "v2-detail-card.png") });
@@ -166,6 +178,13 @@ test("a listing page shows the investor card (ratio first, flood last, no soil/s
     return ids.every((n, i) => i === 0 || !!(ids[i - 1].compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING));
   });
   expect(holdOrder).toBe(true);
+  await expect(panel.locator("#cf-details-wrap details.cf-details")).toBeVisible();
+  expect(await panel.locator("#cf-details-wrap details.cf-details").getAttribute("open")).toBeNull();
+  const cfBefore = (await panel.locator("#stats").textContent())!;
+  await panel.locator("#hoa").fill("250");
+  await panel.locator("#hoa").dispatchEvent("change");
+  await expect.poll(async () => panel.locator("#stats").textContent()).not.toBe(cfBefore);
+  await panel.locator("#hold-reset").click();
   // an offer price and an appreciation override change the model for this property
   const irrBefore = (await panel.locator("#irr").textContent())!;
   await panel.locator("#offer").fill("250000");
@@ -177,12 +196,12 @@ test("a listing page shows the investor card (ratio first, flood last, no soil/s
   await panel.locator("#hold-reset").click();
   await expect(panel.locator("#appr-text")).toContainText("ZIP 40503");
   // flood shows in the hero and in Deal risks; soils/septic are gone entirely
-  await expect.poll(async () => panel.locator("#flood").textContent(), { timeout: 90_000 }).toMatch(/Flood: (Zone|no FEMA)/);
+  await expect.poll(async () => panel.locator("#flood").textContent(), { timeout: 90_000 }).toMatch(/Flood: (Zone|unavailable|no FEMA)/);
   await expect(panel.locator("#risks")).toContainText("Flood zone");
   await expect(panel.locator("#property")).toContainText("Price signals");
-  // Assumptions sit directly under Monthly breakdown, then Deal risks and Price signals.
+  // Assumptions sit directly under Cash flow details, then Deal risks and Price signals.
   const following = await panel.evaluate(() => {
-    const ids = ["breakdown", "settings", "risks", "signals"];
+    const ids = ["cf-details-wrap", "settings", "risks", "signals"];
     const nodes = ids.map((id) => document.getElementById(id));
     if (nodes.some((n) => !n)) return false;
     return nodes.every((n, i) => i === 0 || !!(nodes[i - 1]!.compareDocumentPosition(n!) & Node.DOCUMENT_POSITION_FOLLOWING));
@@ -219,7 +238,7 @@ test("a listing with no rent estimate says so and still shows the flood zone", a
   await expect.poll(async () => page.evaluate(() => !!document.getElementById("bargain-finder-card-host")?.shadowRoot), { timeout: 60_000 }).toBe(true);
   await expect
     .poll(async () => page.evaluate(() => document.getElementById("bargain-finder-card-host")!.shadowRoot!.textContent ?? ""), { timeout: 90_000 })
-    .toMatch(/Flood: (Zone|no FEMA)/);
+    .toMatch(/Flood: (Zone|unavailable|no FEMA)/);
   const text = await page.evaluate(() => document.getElementById("bargain-finder-card-host")!.shadowRoot!.textContent ?? "");
   // either no rent at all, or the low-confidence census fallback: never a fabricated Zillow figure
   expect(/No rent estimate/.test(text) || /ACS tract median rent/.test(text)).toBe(true);

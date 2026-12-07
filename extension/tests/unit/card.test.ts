@@ -57,6 +57,20 @@ describe("card content", () => {
     expect(html).not.toMatch(/septic|soil|slope/i);
   });
 
+  it("shows HOA when known, HOA unknown on a condo without dues, a rent warning for an outlandish Zestimate, and cash-flow details collapsed", () => {
+    const withHoa = renderInner(view({ rentZestimate: 2100, hoaMonthly: 817, homeType: "CONDO" }, { errors: [], epaSites: [], flood: { zone: "X", floodway: false, sfha: false } }));
+    expect(withHoa).toContain("HOA");
+    expect(withHoa).toContain("$817");
+    expect(withHoa).toContain("Cash flow details");
+    expect(withHoa).not.toMatch(/<details class="cf-details" open/);
+    const unknown = renderInner(view({ rentZestimate: 2100, homeType: "CONDO" }, { errors: [], epaSites: [], flood: { zone: "X", floodway: false, sfha: false } }));
+    expect(unknown).toContain("HOA unknown");
+    const warned = renderInner(view({ rentZestimate: 9138, listPrice: 765_000, livingAreaSqft: 1419, state: "CA", zip: "94103" }, { errors: [], epaSites: [], flood: { zone: "X", floodway: false, sfha: false } }));
+    expect(warned).toMatch(/Rent looks unusual/);
+    const gone = renderInner(view({ rentZestimate: 1500 }, { errors: ["flood: timed out"], epaSites: [], unavailable: ["flood zone"] }));
+    expect(gone).toContain("Flood: unavailable");
+  });
+
   it("says so when there is no rent, still shows flood, and never throws on a half-read listing", () => {
     const html = renderInner(view({}, { errors: [], epaSites: [], flood: { zone: "X", floodway: false, sfha: false } }));
     expect(html).toMatch(/No rent estimate/);

@@ -55,7 +55,7 @@ thead th[aria-sort="ascending"] button::after { content: "▲"; }
 thead th[aria-sort="descending"] button::after { content: "▼"; }
 tbody td { padding: 0.5rem 0.7rem; border-top: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
 tbody tr:hover { background: #f3eee6; }
-td.num, th[data-key="irr"] button, th[data-key="cirr"] button, th[data-key="profit"] button, th[data-key="mult"] button, th[data-key="appr"] button, th[data-key="ratio"] button, th[data-key="price"] button, th[data-key="rent"] button,
+td.num, th[data-key="irr"] button, th[data-key="cirr"] button, th[data-key="profit"] button, th[data-key="mult"] button, th[data-key="appr"] button, th[data-key="hoa"] button, th[data-key="ratio"] button, th[data-key="price"] button, th[data-key="rent"] button,
 th[data-key="beds"] button, th[data-key="baths"] button, th[data-key="sqft"] button,
 th[data-key="yield"] button, th[data-key="dom"] button { text-align: right; }
 td.num { font-variant-numeric: tabular-nums; text-align: right; }

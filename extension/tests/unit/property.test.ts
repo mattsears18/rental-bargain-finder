@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeProperty, floodLine, riskRows, signalRows } from "../../src/lib/property";
+import { analyzeProperty, floodLine, floodOrPending, riskRows, signalRows } from "../../src/lib/property";
 
 describe("flood line", () => {
   it("always reads Zone X, minimal / Zone AE, high risk / floodway", () => {
@@ -86,5 +86,34 @@ describe("hold-period returns", () => {
     expect(v.returns!.appreciation).toMatchObject({ source: "override", expected: 0.05 });
     const z = analyzeProperty(st({ zip: undefined, address: "1 Main St, Lexington, KY 40503" }), undefined);
     expect(z.returns!.appreciation.zip).toBe("40503");
+  });
+});
+
+
+describe("flood status and HOA", () => {
+  it("says checking… only while the lookup is in flight, then unavailable on error or after 30s", () => {
+    expect(floodOrPending(undefined, true, { pendingSince: Date.now(), now: Date.now() }).text).toBe("checking…");
+    expect(floodOrPending(undefined, true, { pendingSince: 0, now: 31_000 }).text).toBe("unavailable");
+    expect(floodOrPending({ errors: ["flood: timed out"], epaSites: [], unavailable: ["flood zone"] }, false).text).toBe("unavailable");
+  });
+
+  it("uses listing or override HOA in cash flow and marks condos without a figure as unknown", () => {
+    const st = {
+      listing: { key: "k", listPrice: 200_000, rentZestimate: 1800, homeType: "CONDO" },
+      land: { errors: [], epaSites: [] },
+      landState: "done" as const,
+      slopeState: "done" as const,
+      updatedAt: 0,
+    };
+    const missing = analyzeProperty(st, undefined);
+    expect(missing.hoaUnknown).toBe(true);
+    expect(missing.hoaMonthly).toBe(0);
+    const listed = analyzeProperty({ ...st, listing: { ...st.listing, hoaMonthly: 817 } }, undefined);
+    expect(listed.hoaUnknown).toBe(false);
+    expect(listed.invest!.hoaMonthly).toBe(817);
+    expect(listed.invest!.cashFlow).toBeCloseTo(missing.invest!.cashFlow - 817, 6);
+    const ov = analyzeProperty({ ...st, listing: { ...st.listing, hoaMonthly: 817 } }, undefined, { hoa: 0 });
+    expect(ov.hoaSource).toBe("override");
+    expect(ov.invest!.hoaMonthly).toBe(0);
   });
 });

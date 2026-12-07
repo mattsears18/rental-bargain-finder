@@ -20,8 +20,24 @@
 .bf-pill[data-tone="near"] { background: #f6e7c1; border-color: #d2b36a; color: #5c4308; }
 .bf-pill[data-tone="fail"] { background: #f1f3f4; border-color: #c5c9ce; color: #5f6368; font-weight: 700; }
 
-/* Hide a filtered search-result card (the wrapping li) so the list reflows. */
-.bf-hidden { display: none !important; }
+/* Hide a filtered search-result card (the wrapping li) so the list reflows.
+   Also set inline display:none !important in the content script — Zillow's utility
+   classes often use !important and can beat a single stylesheet class. */
+.bf-hidden, [data-bf-hide="1"] { display: none !important; }
+
+.bf-pill .bf-hoa {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: #fff;
+  border: 1px solid currentColor;
+  color: inherit;
+  opacity: 0.85;
+}
 
 .bf-banner {
   position: sticky;

@@ -4,7 +4,7 @@
  */
 import { appreciationFor, modelScenarios, type Appreciation, type AppreciationData, type ReturnResult } from "../../../shared/returns.js";
 import appreciationData from "../../../shared/appreciation.json";
-import { normalizeAssumptions, scoreInvest, type InvestAssumptions, type InvestResult } from "./invest";
+import { cashFlowDetails, needsHoaWarning, normalizeAssumptions, scoreInvest, unusualRentWarning, type CashFlowLine, type HoaSource, type InvestAssumptions, type InvestResult } from "./invest";
 import type { LandCheck, Listing } from "./types";
 
 /** storage.session key the side panel reads for a tab's open property. */
@@ -38,6 +38,13 @@ export interface PropertyView {
   landPending: boolean;
   /** Hold-period (default 5-year) buy-and-rent returns, three scenarios; needs a rent estimate. */
   returns?: ReturnsView;
+  hoaMonthly: number;
+  hoaSource: HoaSource;
+  hoaUnknown: boolean;
+  rentWarning?: string;
+  cashFlow?: CashFlowLine[];
+  /** True when the flood lookup has been pending longer than FLOOD_WAIT_MS. */
+  floodTimedOut?: boolean;
 }
 
 export interface ReturnsView {
@@ -53,6 +60,8 @@ export interface ReturnsView {
 export interface PropertyOverrides {
   offer?: number;
   appreciation?: number;
+  /** Monthly HOA override; 0 means treat as no HOA. Omit to use the listing. */
+  hoa?: number;
 }
 export const OVERRIDES_KEY = "propOverrides";
 
@@ -74,13 +83,27 @@ export function floodLine(f: LandCheck["flood"]): { text: string; tone: Tone } |
   return { text: `Zone ${zone}, minimal`, tone: "ok" };
 }
 
-/** Flood always has a line: the zone, "checking…" while the lookup runs, or "no FEMA map data" when none came back. */
-export function floodOrPending(land: LandCheck | undefined, landPending: boolean): { text: string; tone: Tone } {
-  return floodLine(land?.flood) ?? { text: landPending ? "checking…" : "no FEMA flood-map data for this point", tone: "muted" };
+/** Give the flood lookup this long before the UI says "unavailable" instead of "checking…". */
+export const FLOOD_WAIT_MS = 30_000;
+
+/** Flood always has a line: the zone, "checking…" while the lookup runs, or "unavailable" on error, timeout, or no data. */
+export function floodOrPending(
+  land: LandCheck | undefined,
+  landPending: boolean,
+  opts: { pendingSince?: number; now?: number } = {},
+): { text: string; tone: Tone } {
+  const found = floodLine(land?.flood);
+  if (found) return found;
+  const failed =
+    land?.unavailable?.includes("flood zone") ||
+    (land?.errors ?? []).some((e) => /flood/i.test(e));
+  const waited = opts.pendingSince != null ? (opts.now ?? Date.now()) - opts.pendingSince : 0;
+  if (landPending && !failed && waited < FLOOD_WAIT_MS) return { text: "checking…", tone: "muted" };
+  return { text: "unavailable", tone: "muted" };
 }
 
-export function riskRows(land: LandCheck | undefined, landPending: boolean, slopePending: boolean): Row[] {
-  const rows: Row[] = [{ id: "flood", label: "Flood zone", ...floodOrPending(land, landPending) }];
+export function riskRows(land: LandCheck | undefined, landPending: boolean, slopePending: boolean, opts: { pendingSince?: number; now?: number } = {}): Row[] {
+  const rows: Row[] = [{ id: "flood", label: "Flood zone", ...floodOrPending(land, landPending, opts) }];
   if (!land) return rows;
   if (land.slopePct != null) {
     const p = land.slopePct;
@@ -120,8 +143,17 @@ export function signalRows(l: Listing): Row[] {
   return rows;
 }
 
-export function analyzeProperty(state: PropertyState, assumptions: Partial<InvestAssumptions> | undefined, overrides?: PropertyOverrides): PropertyView {
+export function analyzeProperty(
+  state: PropertyState,
+  assumptions: Partial<InvestAssumptions> | undefined,
+  overrides?: PropertyOverrides,
+  opts: { pendingSince?: number; now?: number } = {},
+): PropertyView {
   const l = state.listing;
+  const hoaOverride = overrides?.hoa;
+  const hoaMonthly = hoaOverride != null && Number.isFinite(hoaOverride) ? Math.max(0, hoaOverride) : (l.hoaMonthly && l.hoaMonthly > 0 ? l.hoaMonthly : 0);
+  const hoaSource: HoaSource = hoaOverride != null ? "override" : hoaMonthly > 0 ? "listing" : "none";
+  const hoaUnknown = needsHoaWarning(l.homeType) && hoaMonthly <= 0 && hoaOverride == null;
   const invest = l.listPrice
     ? scoreInvest({
         listPrice: l.listPrice,
@@ -133,17 +165,30 @@ export function analyzeProperty(state: PropertyState, assumptions: Partial<Inves
         taxAnnual: l.taxAnnual,
         taxAssessedValue: l.taxAssessedValue,
         propertyTaxRate: l.propertyTaxRate,
+        hoaMonthly,
         assumptions,
       })
     : undefined;
   const landPending = state.landState !== "done";
-  const risks = riskRows(state.land, landPending, state.slopeState !== "done");
-  const flood = floodOrPending(state.land, landPending);
-  const returns = invest ? returnsView(l, invest, assumptions, overrides) : undefined;
-  return { listing: l, invest, risks, signals: signalRows(l), flood, landPending, returns };
+  const flood = floodOrPending(state.land, landPending, opts);
+  const risks = riskRows(state.land, landPending, state.slopeState !== "done", opts);
+  const returns = invest ? returnsView(l, invest, assumptions, overrides, hoaMonthly) : undefined;
+  const rentWarning = invest
+    ? unusualRentWarning({
+        rent: invest.rent,
+        price: invest.listPrice,
+        sqft: l.livingAreaSqft,
+        state: l.state,
+        zip: l.zip,
+        source: invest.rentSource,
+        unitsUsed: invest.unitsUsed,
+      })
+    : undefined;
+  const cashFlow = invest ? cashFlowDetails(invest, { hoaSource, hoaUnknown }) : undefined;
+  return { listing: l, invest, risks, signals: signalRows(l), flood, landPending, returns, hoaMonthly, hoaSource, hoaUnknown, rentWarning, cashFlow };
 }
 
-function returnsView(l: Listing, inv: InvestResult, raw: Partial<InvestAssumptions> | undefined, overrides: PropertyOverrides | undefined): ReturnsView {
+function returnsView(l: Listing, inv: InvestResult, raw: Partial<InvestAssumptions> | undefined, overrides: PropertyOverrides | undefined, hoaMonthly: number): ReturnsView {
   const a = normalizeAssumptions(raw);
   const offerSet = !!(overrides?.offer && overrides.offer > 0);
   const price = offerSet ? overrides!.offer! : inv.listPrice;
@@ -158,6 +203,7 @@ function returnsView(l: Listing, inv: InvestResult, raw: Partial<InvestAssumptio
       vacancyPct: a.vacancyPct,
       managementPct: a.managementPct,
       maintenancePct: a.maintenancePct,
+      hoaMonthly,
       downPaymentPct: a.downPaymentPct,
       interestRate: a.interestRate,
       loanYears: a.loanYears,
@@ -177,3 +223,17 @@ export const money = (n: number | null | undefined) => (n == null || !Number.isF
 export const signedMoney = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : `${n < 0 ? "−" : n > 0 ? "+" : ""}$${Math.abs(Math.round(n)).toLocaleString("en-US")}`);
 export const pctInt = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : `${n < 0 ? "−" : ""}${Math.abs(n * 100).toFixed(0)}%`);
 export const pct1 = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : `${n < 0 ? "−" : ""}${Math.abs(n * 100).toFixed(1)}%`);
+
+export function renderCashFlowDetails(lines: CashFlowLine[] | undefined, open: boolean): string {
+  if (!lines?.length) return "";
+  const rows = lines
+    .map((r) => {
+      const note = r.note ? `<span class="s">${escDetail(r.note)}</span>` : "";
+      return `<div class="cf-row ${r.kind ?? ""}"><span class="l">${escDetail(r.label)}</span><span class="v">${escDetail(r.value)}</span>${note}</div>`;
+    })
+    .join("");
+  return `<details class="cf-details" ${open ? "open" : ""}><summary>Cash flow details</summary><div class="cf-body">${rows}</div></details>`;
+}
+function escDetail(s: string) {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+}

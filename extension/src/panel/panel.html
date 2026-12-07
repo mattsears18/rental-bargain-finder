@@ -45,6 +45,8 @@
           <div><dt>List price</dt><dd id="list-price">—</dd></div>
         </dl>
         <p id="rent-note" class="note" hidden></p>
+        <p id="rent-warning" class="note warn-rent" hidden></p>
+        <p id="hoa-line" class="muted small" hidden></p>
         <p id="flood" class="flood muted">Flood: checking…</p>
       </section>
 
@@ -68,10 +70,11 @@
         <div class="hold-inputs">
           <label>Offer price (blank = list)<input id="offer" type="number" inputmode="numeric" min="0" step="1000" /></label>
           <label>Appreciation %/yr (this property)<input id="appr" type="number" inputmode="decimal" step="0.1" /></label>
+          <label>HOA $/mo (blank = listing)<input id="hoa" type="number" inputmode="decimal" min="0" step="10" /></label>
         </div>
         <p id="appr-text" class="muted small"></p>
         <p id="hold-note" class="muted small"></p>
-        <button id="hold-reset" type="button" class="link" hidden>Use list price and ZIP appreciation</button>
+        <button id="hold-reset" type="button" class="link" hidden>Use list price, listing HOA, and ZIP appreciation</button>
       </section>
 
       <section id="stats-section">
@@ -79,10 +82,7 @@
         <div id="stats" class="stats"></div>
         <h3>Max offer</h3>
         <div id="offers" class="stats"></div>
-        <details class="breakdown">
-          <summary>Monthly breakdown</summary>
-          <dl id="breakdown" class="kv"></dl>
-        </details>
+        <div id="cf-details-wrap"></div>
       </section>
 
       <section class="settings">

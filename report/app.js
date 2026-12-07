@@ -5,7 +5,7 @@ import { underwrite, DEFAULT_DEAL_ASSUMPTIONS } from "./shared/returns.js";
   const metaUrl = "data/meta.json";
   const apprUrl = "shared/appreciation.json";
   const STORE_KEY = "rbf.assumptions.v1";
-  const COLS = 19;
+  const COLS = 20;
 
   const state = {
     rows: [],
@@ -105,6 +105,7 @@ import { underwrite, DEFAULT_DEAL_ASSUMPTIONS } from "./shared/returns.js";
       mls: first(raw, ["mls", "mlsId", "mls_id"]),
       url: listingUrl(raw),
       tag: onePctTag(ratio),
+      hoa: num(first(raw, ["hoa", "hoaMonthly", "hoa_monthly"])),
     };
   }
 
@@ -182,7 +183,7 @@ import { underwrite, DEFAULT_DEAL_ASSUMPTIONS } from "./shared/returns.js";
 
   function computeReturns(rows) {
     for (const r of rows) {
-      const u = underwrite({ price: r.price, rent: r.rent, zip: r.zip }, state.assume, state.appr);
+      const u = underwrite({ price: r.price, rent: r.rent, zip: r.zip, hoaMonthly: r.hoa }, state.assume, state.appr);
       if (!u) { r.irr = r.cirr = r.oirr = r.profit = r.mult = r.appr = null; r.apprInfo = null; continue; }
       const e = u.scenarios.expected;
       r.irr = e.irr == null ? null : e.irr * 100;
@@ -244,6 +245,7 @@ import { underwrite, DEFAULT_DEAL_ASSUMPTIONS } from "./shared/returns.js";
     profit: (r) => r.profit,
     mult: (r) => r.mult,
     appr: (r) => r.appr,
+    hoa: (r) => r.hoa,
     ratio: (r) => r.ratio,
     tag: (r) => ({ pass: 3, close: 2, fail: 1, none: 0 }[r.tag]),
     address: (r) => (r.address || "").toLowerCase(),
@@ -303,6 +305,7 @@ import { underwrite, DEFAULT_DEAL_ASSUMPTIONS } from "./shared/returns.js";
       ["Close (0.80–0.99%)", close.toLocaleString("en-US")],
       ["Median ratio", median == null ? "—" : pct(median)],
       [`Median ${state.assume.holdYears}-yr IRR`, irrText(medianIrr)],
+      ["Have HOA", all.filter((r) => r.hoa != null && r.hoa > 0).length.toLocaleString("en-US")],
       ["IRR ≥ 10%", all.filter((r) => r.irr != null && r.irr >= 10).length.toLocaleString("en-US")],
       ["Fayette", fayette.toLocaleString("en-US")],
       ["Madison", madison.toLocaleString("en-US")],
@@ -329,6 +332,7 @@ import { underwrite, DEFAULT_DEAL_ASSUMPTIONS } from "./shared/returns.js";
         <td class="num">${signedMoney(r.profit)}</td>
         <td class="num">${multText(r.mult)}</td>
         <td class="num" title="${escapeAttr(apprTitle(r.apprInfo))}">${r.appr == null ? "—" : r.appr.toFixed(1) + "%"}</td>
+        <td class="num">${r.hoa == null || r.hoa === 0 ? "—" : money(r.hoa)}</td>
         <td class="num ratio">${pct(r.ratio, 3)}</td>
         <td><span class="tag ${r.tag}">${tagLabel(r.tag)}</span></td>
         <td class="address">${link}</td>

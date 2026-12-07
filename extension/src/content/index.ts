@@ -1,4 +1,4 @@
-import { cardElements, ingestSearchResponse, readPage } from "./adapter";
+import { cardElements, cardHideTarget, ingestSearchResponse, readPage } from "./adapter";
 import { paintDetailCard, isDetailPage } from "./card";
 import { ONE_PCT_LABEL, formatRatio, hideSearchCard, normalizeAssumptions, quickRatio, type InvestAssumptions } from "../lib/invest";
 import { analyzeProperty, OVERRIDES_KEY, type PropertyOverrides, type PropertyState } from "../lib/property";
@@ -34,40 +34,77 @@ function paintPills(results: Listing[]) {
       const { parent, before } = mountPoint(el);
       parent.insertBefore(pill, before);
     }
-    const text = q.onePct === "pass" ? `${q.ratioPct} ✓` : q.ratioPct;
-    if (pill.textContent !== text) pill.textContent = text;
+    const listing = byKey.get(key);
+    const hoa = listing?.hoaMonthly && listing.hoaMonthly > 0;
+    const label = q.onePct === "pass" ? `${q.ratioPct} ✓` : q.ratioPct;
+    const html = hoa ? `${label} <span class="bf-hoa">HOA</span>` : label;
+    if (pill.innerHTML !== html) pill.innerHTML = html;
     pill.dataset.tone = q.onePct;
     pill.dataset.key = key;
-    const title = `Rent ≈ $${q.rent.toLocaleString("en-US")}/mo · ${ONE_PCT_LABEL[q.onePct]} (Zillow Rent Zestimate ÷ list price)`;
+    if (hoa) pill.dataset.hoa = "1"; else delete pill.dataset.hoa;
+    const title = `Rent ≈ $${q.rent.toLocaleString("en-US")}/mo · ${ONE_PCT_LABEL[q.onePct]} (Zillow Rent Zestimate ÷ list price)${hoa ? ` · HOA $${Math.round(listing!.hoaMonthly!).toLocaleString("en-US")}/mo` : ""}`;
     if (pill.title !== title) pill.title = title;
   }
+  applySearchFilter(results);
 }
 
 
-/** The list item wrapping a property card, so display:none lets the results list reflow. The card itself if it is not in an li. */
-function hideTarget(el: Element): HTMLElement {
-  const li = el.closest("li");
-  return (li as HTMLElement | null) ?? (el as HTMLElement);
+/** Hide with an inline !important display so Zillow's later utility styles cannot win over a stylesheet class. */
+function ensureHideStyle() {
+  if (document.getElementById("bf-hide-style")) return;
+  const s = document.createElement("style");
+  s.id = "bf-hide-style";
+  s.textContent = 'html [data-bf-hide="1"], html [data-bf-hide="1"][style] { display: none !important; }';
+  (document.documentElement || document.head || document.body).appendChild(s);
+}
+
+function setCardHidden(el: HTMLElement, hide: boolean) {
+  if (hide) {
+    if (!el.hasAttribute("data-bf-hide")) {
+      const prev = el.style.getPropertyValue("display");
+      const pri = el.style.getPropertyPriority("display");
+      if (prev) {
+        el.dataset.bfPrevDisplay = prev;
+        el.dataset.bfPrevPriority = pri;
+      }
+    }
+    el.setAttribute("data-bf-hide", "1");
+    el.classList.add("bf-hidden");
+    el.setAttribute("hidden", "");
+    el.style.setProperty("display", "none", "important");
+    return;
+  }
+  if (!el.hasAttribute("data-bf-hide") && !el.classList.contains("bf-hidden")) return;
+  el.removeAttribute("data-bf-hide");
+  el.classList.remove("bf-hidden");
+  el.removeAttribute("hidden");
+  if (el.style.getPropertyValue("display") === "none") el.style.removeProperty("display");
+  if (el.dataset.bfPrevDisplay) {
+    el.style.setProperty("display", el.dataset.bfPrevDisplay, el.dataset.bfPrevPriority || undefined);
+    delete el.dataset.bfPrevDisplay;
+    delete el.dataset.bfPrevPriority;
+  }
 }
 
 let showAllOverride = false;
 
 function applySearchFilter(results: Listing[]) {
+  ensureHideStyle();
   const byKey = new Map(results.map((l) => [l.key, l]));
   const cards = cardElements();
   // Never hide similar-homes cards on a listing page.
   if (isDetailPage()) {
-    for (const { el } of cards) hideTarget(el).classList.remove("bf-hidden");
+    for (const { el } of cards) setCardHidden(cardHideTarget(el), false);
     document.getElementById("bf-search-banner")?.remove();
     return;
   }
-  const filtering = assumptions.searchFilterOn && !showAllOverride;
+  const filtering = assumptions.searchFilterOn !== false && !showAllOverride;
   let total = 0;
   let shown = 0;
   for (const { key, el } of cards) {
     const q = quickRatio(byKey.get(key) ?? {});
     const hide = filtering && hideSearchCard(q?.ratio, assumptions);
-    hideTarget(el).classList.toggle("bf-hidden", hide);
+    setCardHidden(cardHideTarget(el), hide);
     total += 1;
     if (!hide) shown += 1;
   }
@@ -77,14 +114,15 @@ function applySearchFilter(results: Listing[]) {
 function bannerHost(): Element | null {
   const list =
     document.getElementById("search-page-list-container") ??
-    document.querySelector("[data-testid='search-page-list-container']");
+    document.querySelector("[data-testid='search-page-list-container']") ??
+    document.getElementById("grid-search-results");
   if (list) return list;
-  return document.querySelector("ul[data-c11n-component='List.Root']")?.parentElement ?? null;
+  return document.querySelector("ul[data-c11n-component='List.Root'], ul.photo-cards")?.parentElement ?? null;
 }
 
 function paintBanner(shown: number, total: number) {
   const host = bannerHost();
-  const wanted = assumptions.searchFilterOn && total > 0 && !isDetailPage();
+  const wanted = assumptions.searchFilterOn !== false && total > 0 && !isDetailPage();
   let bar = document.getElementById("bf-search-banner") as HTMLElement | null;
   if (!wanted || !host) {
     bar?.remove();
@@ -126,16 +164,26 @@ function paintBanner(shown: number, total: number) {
   }
 }
 
+let landWaitStarted = 0;
+let landWaitKey = "";
 function paintCard(current: Listing | undefined) {
   if (!isDetailPage() || !current) {
     paintDetailCard(undefined);
+    landWaitStarted = 0;
+    landWaitKey = "";
     return;
   }
   const s: PropertyState =
     state && state.listing.key === current.key
       ? { ...state, listing: { ...state.listing, ...current } }
       : { listing: current, landState: "pending", slopeState: "pending", updatedAt: 0 };
-  paintDetailCard(analyzeProperty(s, assumptions, overrides[current.key]));
+  if (s.listing.key !== landWaitKey) {
+    landWaitKey = s.listing.key;
+    landWaitStarted = Date.now();
+  }
+  if (s.landState === "done") landWaitStarted = landWaitStarted || Date.now();
+  const pendingSince = s.landState === "done" ? undefined : landWaitStarted || Date.now();
+  paintDetailCard(analyzeProperty(s, assumptions, overrides[current.key], { pendingSince, now: Date.now() }));
 }
 
 let lastSig = "";
@@ -159,7 +207,7 @@ function tick() {
   applySearchFilter(snap.results);
   const detail = isDetailPage();
   const current = detail ? snap.current : undefined;
-  const sig = current ? [current.key, current.listPrice, current.rentZestimate, current.lat, current.lon, current.taxAnnual, current.units].join("|") : "";
+  const sig = current ? [current.key, current.listPrice, current.rentZestimate, current.hoaMonthly, current.lat, current.lon, current.taxAnnual, current.units].join("|") : "";
   const incomplete = !!current && (!state || state.listing.key !== current.key || state.landState !== "done" || state.slopeState !== "done");
   const now = Date.now();
   // Tell the worker when the open property changes, and re-ask every 10 s while its lookups are unfinished (a sleeping

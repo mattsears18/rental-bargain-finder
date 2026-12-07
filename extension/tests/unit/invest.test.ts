@@ -10,6 +10,9 @@ import {
   quickRatio,
   hideSearchCard,
   normalizeAssumptions,
+  unusualRentWarning,
+  cashFlowDetails,
+  needsHoaWarning,
 } from "../../src/lib/invest";
 
 describe("1% rule and ratio display", () => {
@@ -184,5 +187,52 @@ describe("search-card minimum rent-ratio filter", () => {
     expect(normalizeAssumptions({ searchFilterOn: false, minRentRatio: 0.012, showNoRent: true })).toMatchObject({
       searchFilterOn: false, minRentRatio: 0.012, showNoRent: true,
     });
+  });
+});
+
+
+describe("HOA dues in cash flow and max offer", () => {
+  it("reduces cash flow, NOI, cap rate, cash-on-cash, and the cash-flow max offer by the HOA amount, leaving the 1% offer (gross rent) unchanged", () => {
+    const input = { listPrice: 200_000, rentZestimate: 2000, taxAnnual: 1800 };
+    const none = scoreInvest(input)!;
+    const hoa = scoreInvest({ ...input, hoaMonthly: 150 })!;
+    expect(hoa.hoaMonthly).toBe(150);
+    expect(hoa.cashFlow).toBeCloseTo(none.cashFlow - 150, 6);
+    expect(hoa.noiAnnual).toBeCloseTo(none.noiAnnual - 150 * 12, 6);
+    expect(hoa.capRate).toBeLessThan(none.capRate);
+    expect(hoa.cashOnCash!).toBeLessThan(none.cashOnCash!);
+    expect(hoa.maxOffer1Pct).toBe(none.maxOffer1Pct);
+    expect(hoa.maxOfferTargetCf!).toBeLessThan(none.maxOfferTargetCf!);
+    const lines = cashFlowDetails(hoa, { hoaSource: "listing" });
+    expect(lines.find((l) => l.label === "HOA")?.value).toBe("−$150/mo");
+    expect(lines.find((l) => l.label === "HOA")?.note).toMatch(/listing/);
+  });
+});
+
+describe("unusual rent warning", () => {
+  it("flags the SF-style case: a high Rent Zestimate on a 1,419 sqft unit in a high-cost ZIP, used as a whole-property figure", () => {
+    const w = unusualRentWarning({
+      rent: 9138,
+      price: 765_000,
+      sqft: 1419,
+      state: "CA",
+      zip: "94103",
+      source: "zillow",
+      unitsUsed: 1,
+    });
+    expect(w).toMatch(/Rent looks unusual/);
+    expect(w).toMatch(/whole-property/);
+    expect(w).toMatch(/\$6\.44\/sqft/);
+    expect(w).toMatch(/1\.19%/);
+    expect(unusualRentWarning({ rent: 1500, price: 300_000, sqft: 1428, state: "KY", zip: "40503", source: "zillow", unitsUsed: 1 })).toBeUndefined();
+  });
+});
+
+describe("needsHoaWarning", () => {
+  it("is true for condos, townhomes, co-ops and TICs, not for single-family", () => {
+    expect(needsHoaWarning("CONDO")).toBe(true);
+    expect(needsHoaWarning("TOWNHOUSE")).toBe(true);
+    expect(needsHoaWarning("TIC")).toBe(true);
+    expect(needsHoaWarning("SINGLE_FAMILY")).toBe(false);
   });
 });

@@ -121,6 +121,8 @@ export interface InvestInput {
   /** Zillow's propertyTaxRate: 0.84 means 0.84%. */
   propertyTaxRate?: number;
   assumptions?: Partial<InvestAssumptions>;
+  /** Monthly HOA dues (already normalized). */
+  hoaMonthly?: number;
 }
 
 export function formatRatio(ratio: number | undefined): string {
@@ -194,13 +196,13 @@ export function gradeFor(score: number): Grade {
  * Annual tax. A tax figure from the listing (or an assessed value) is fixed; otherwise it is a rate on whatever
  * price is being tested, which matters for the max-offer solve.
  */
-function taxModel(input: InvestInput, a: InvestAssumptions): { fixedAnnual: number; perDollarAnnual: number } {
-  if (input.taxAnnual && input.taxAnnual > 0) return { fixedAnnual: input.taxAnnual, perDollarAnnual: 0 };
+export type TaxSource = "listing" | "assessed" | "estimated";
+function taxModel(input: InvestInput, a: InvestAssumptions): { fixedAnnual: number; perDollarAnnual: number; source: TaxSource; rate: number } {
   const raw = input.propertyTaxRate;
-  // 0.84 → 0.84%; 0.0084 is already a fraction.
   const rate = raw == null ? a.taxRatePct : raw > 0.2 ? raw / 100 : raw;
-  if (input.taxAssessedValue && input.taxAssessedValue > 0) return { fixedAnnual: input.taxAssessedValue * rate, perDollarAnnual: 0 };
-  return { fixedAnnual: 0, perDollarAnnual: rate };
+  if (input.taxAnnual && input.taxAnnual > 0) return { fixedAnnual: input.taxAnnual, perDollarAnnual: 0, source: "listing", rate };
+  if (input.taxAssessedValue && input.taxAssessedValue > 0) return { fixedAnnual: input.taxAssessedValue * rate, perDollarAnnual: 0, source: "assessed", rate };
+  return { fixedAnnual: 0, perDollarAnnual: rate, source: "estimated", rate };
 }
 
 export interface InvestResult {
@@ -225,8 +227,9 @@ export interface InvestResult {
   vacancyMonthly: number;
   managementMonthly: number;
   maintenanceMonthly: number;
+  hoaMonthly: number;
   debtMonthly: number;
-  /** Net operating income per year (rent less vacancy, tax, insurance, management, maintenance; before debt). */
+  /** Net operating income per year (rent less vacancy, tax, insurance, management, maintenance, HOA; before debt). */
   noiAnnual: number;
   /** NOI / price. */
   capRate: number;
@@ -244,6 +247,15 @@ export interface InvestResult {
   /** Highest price that still reaches the target monthly cash flow (undefined when no positive price does). */
   maxOfferTargetCf: number | undefined;
   targetCashFlow: number;
+  taxSource: TaxSource;
+  /** Fraction used for insurance (of price, per year). */
+  insurancePct: number;
+  interestRate: number;
+  loanYears: number;
+  loanAmount: number;
+  vacancyPct: number;
+  managementPct: number;
+  maintenancePct: number;
   /** 0-100 driven by rent ratio (70 pts at 1%) with a cash-flow adjustment of ±25. */
   investScore: number;
   grade: Grade;
@@ -264,9 +276,10 @@ export function scoreInvest(input: InvestInput): InvestResult | undefined {
   const vacancyMonthly = rent * a.vacancyPct;
   const managementMonthly = rent * a.managementPct;
   const maintenanceMonthly = rent * a.maintenancePct;
+  const hoaMonthly = input.hoaMonthly && input.hoaMonthly > 0 ? input.hoaMonthly : 0;
   const debtPerDollar = monthlyDebt(1 - a.downPaymentPct, a.interestRate, a.loanYears);
   const debtMonthly = debtPerDollar * price;
-  const operatingMonthly = taxMonthly + insuranceMonthly + vacancyMonthly + managementMonthly + maintenanceMonthly;
+  const operatingMonthly = taxMonthly + insuranceMonthly + vacancyMonthly + managementMonthly + maintenanceMonthly + hoaMonthly;
   const cashFlow = rent - operatingMonthly - debtMonthly;
   const noiAnnual = (rent - operatingMonthly) * 12;
   const downPayment = price * a.downPaymentPct;
@@ -275,8 +288,8 @@ export function scoreInvest(input: InvestInput): InvestResult | undefined {
   const ratioScore = Math.min(100, Math.max(0, (ratio / 0.01) * 70));
   const cfScore = Math.min(25, Math.max(-25, cashFlow / 20));
   const investScore = Math.round(Math.min(100, Math.max(0, ratioScore + cfScore)));
-  // cash flow is linear in price: cf(P) = rent·(1−vac−mgmt−maint) − fixedTax/12 − P·(taxRate/12 + ins/12 + debtPerDollar)
-  const A = rent * (1 - a.vacancyPct - a.managementPct - a.maintenancePct) - tax.fixedAnnual / 12;
+  // cash flow is linear in price: cf(P) = rent·(1−vac−mgmt−maint) − fixedTax/12 − hoa − P·(taxRate/12 + ins/12 + debtPerDollar)
+  const A = rent * (1 - a.vacancyPct - a.managementPct - a.maintenancePct) - tax.fixedAnnual / 12 - hoaMonthly;
   const B = tax.perDollarAnnual / 12 + a.insurancePct / 12 + debtPerDollar;
   const solved = B > 0 ? (A - a.targetCashFlow) / B : undefined;
   const units = resolved.unitsUsed;
@@ -297,6 +310,7 @@ export function scoreInvest(input: InvestInput): InvestResult | undefined {
     vacancyMonthly,
     managementMonthly,
     maintenanceMonthly,
+    hoaMonthly,
     debtMonthly,
     noiAnnual,
     capRate: noiAnnual / price,
@@ -310,6 +324,14 @@ export function scoreInvest(input: InvestInput): InvestResult | undefined {
     maxOfferTargetCf: solved != null && solved > 0 ? Math.floor(solved) : undefined,
     targetCashFlow: a.targetCashFlow,
     investScore,
+    taxSource: tax.source,
+    insurancePct: a.insurancePct,
+    interestRate: a.interestRate,
+    loanYears: a.loanYears,
+    loanAmount: price * (1 - a.downPaymentPct),
+    vacancyPct: a.vacancyPct,
+    managementPct: a.managementPct,
+    maintenancePct: a.maintenancePct,
     grade: gradeFor(investScore),
     confidence: resolved.source === "zillow" || resolved.source === "zillow-per-unit" ? "medium" : "low",
   };
@@ -334,7 +356,116 @@ export function hideSearchCard(
   ratio: number | undefined,
   a: Pick<InvestAssumptions, "searchFilterOn" | "minRentRatio" | "showNoRent">,
 ): boolean {
-  if (!a.searchFilterOn) return false;
+  if (a.searchFilterOn === false) return false;
   if (ratio == null || !Number.isFinite(ratio)) return !a.showNoRent;
   return ratio < a.minRentRatio;
 }
+
+/** Condos, townhomes, and co-ops almost always have dues; show “HOA unknown” when the listing has none. */
+export function needsHoaWarning(homeType: string | undefined): boolean {
+  return /condo|town\s*hous|townhome|co-?op|apartment|\btic\b/i.test(homeType ?? "");
+}
+
+const HIGH_COST_STATES = new Set(["CA", "NY", "HI", "MA", "DC", "WA", "CO", "NJ", "MD", "CT"]);
+/** 3-digit ZIP prefixes for expensive metros (SF, LA, NYC, Seattle, Boston, DC, Denver…). */
+const HIGH_COST_ZIP3 = /^(941|940|943|900|902|904|100|101|102|981|021|022|200|802|803)$/;
+
+export function isHighCostArea(state?: string, zip?: string, price?: number): boolean {
+  const st = (state ?? "").toUpperCase();
+  if (HIGH_COST_STATES.has(st)) return true;
+  if (HIGH_COST_ZIP3.test((zip ?? "").slice(0, 3))) return true;
+  return (price ?? 0) >= 600_000;
+}
+
+/**
+ * Flag a rent figure that is probably a building-level Zestimate or otherwise not believable for this unit.
+ * Triggers when rent/sqft is above ~$4, or when rent/price is above 1% in a high-cost area.
+ */
+export function unusualRentWarning(opts: {
+  rent: number;
+  price: number;
+  sqft?: number;
+  state?: string;
+  zip?: string;
+  source: RentSource;
+  unitsUsed: number;
+}): string | undefined {
+  if (!(opts.rent > 0) || !(opts.price > 0)) return undefined;
+  const ratio = opts.rent / opts.price;
+  const psf = opts.sqft && opts.sqft > 0 ? opts.rent / opts.sqft : undefined;
+  const highCost = isHighCostArea(opts.state, opts.zip, opts.price);
+  const reasons: string[] = [];
+  if (psf != null && psf > 4) reasons.push(`$${psf.toFixed(2)}/sqft (above ~$4/sqft)`);
+  if (ratio > 0.01 && highCost) reasons.push(`${(ratio * 100).toFixed(2)}% of list price, which is unusually high for this area`);
+  if (!reasons.length) return undefined;
+  const how =
+    opts.source === "zillow-per-unit"
+      ? `Zillow Rent Zestimate × ${opts.unitsUsed} units`
+      : opts.source === "zillow"
+        ? "Zillow's Rent Zestimate (read as a whole-property figure, not a per-unit sum)"
+        : "the fallback census rent";
+  const size = opts.sqft && opts.sqft > 0 ? ` on ${opts.sqft.toLocaleString("en-US")} sqft` : "";
+  return `Rent looks unusual: ${how} is $${Math.round(opts.rent).toLocaleString("en-US")}/mo${size}, ${reasons.join(", ")}. Confirm on the listing before you trust these numbers.`;
+}
+
+export type HoaSource = "listing" | "override" | "none";
+
+export interface CashFlowLine {
+  label: string;
+  value: string;
+  note?: string;
+  kind?: "plain" | "minus" | "total" | "info";
+}
+
+const usd = (n: number) => `$${Math.round(Math.abs(n)).toLocaleString("en-US")}`;
+const signed = (n: number) => `${n < 0 ? "−" : n > 0 ? "" : ""}${usd(n)}`;
+
+/** Every line of the monthly cash-flow math, for the on-page card and the side panel. */
+export function cashFlowDetails(
+  inv: InvestResult,
+  opts: { hoaSource?: HoaSource; hoaUnknown?: boolean } = {},
+): CashFlowLine[] {
+  const effective = inv.rent - inv.vacancyMonthly;
+  const operating = inv.taxMonthly + inv.insuranceMonthly + inv.hoaMonthly + inv.managementMonthly + inv.maintenanceMonthly + inv.vacancyMonthly;
+  const taxNote =
+    inv.taxSource === "listing"
+      ? "from the listing"
+      : inv.taxSource === "assessed"
+        ? "from the assessed value"
+        : "estimated from the tax-rate assumption";
+  const hoaNote =
+    opts.hoaUnknown && inv.hoaMonthly === 0
+      ? "HOA unknown — this type of home usually has dues"
+      : opts.hoaSource === "override"
+        ? "your override"
+        : opts.hoaSource === "listing" || inv.hoaMonthly > 0
+          ? "from the listing"
+          : "none on the listing";
+  const vacPct = `${Math.round(inv.vacancyPct * 100)}%`;
+  const mgmtPct = `${Math.round(inv.managementPct * 100)}%`;
+  const maintPct = `${Math.round(inv.maintenancePct * 100)}%`;
+  const insPct = `${+(inv.insurancePct * 100).toFixed(2)}% of price / year`;
+  const ratePct = `${+(inv.interestRate * 100).toFixed(3)}%`;
+  const noiMo = inv.noiAnnual / 12;
+  return [
+    { label: "Gross rent", value: `${usd(inv.rent)}/mo` },
+    { label: `Vacancy (${vacPct})`, value: `−${usd(inv.vacancyMonthly)}/mo`, kind: "minus" },
+    { label: "Effective rent", value: `${usd(effective)}/mo`, kind: "total" },
+    { label: "Mortgage (P&I)", value: `−${usd(inv.debtMonthly)}/mo`, note: `loan ${usd(inv.loanAmount)} at ${ratePct} for ${inv.loanYears} years` },
+    { label: "Property tax", value: `−${usd(inv.taxMonthly)}/mo`, note: taxNote },
+    { label: "Insurance", value: `−${usd(inv.insuranceMonthly)}/mo`, note: insPct },
+    { label: "HOA", value: inv.hoaMonthly > 0 ? `−${usd(inv.hoaMonthly)}/mo` : "$0/mo", note: hoaNote },
+    { label: `Management (${mgmtPct})`, value: `−${usd(inv.managementMonthly)}/mo`, kind: "minus" },
+    { label: `Maintenance + capex (${maintPct})`, value: `−${usd(inv.maintenanceMonthly)}/mo`, kind: "minus" },
+    { label: "Total expenses", value: `−${usd(operating + inv.debtMonthly)}/mo`, note: "vacancy, tax, insurance, HOA, management, maintenance, and P&I", kind: "total" },
+    { label: "NOI", value: `${signed(noiMo)}/mo`, note: `${usd(inv.noiAnnual)}/yr · effective rent minus operating expenses (before debt)` },
+    { label: "Monthly cash flow", value: `${signed(inv.cashFlow)}/mo`, note: "NOI minus P&I", kind: "total" },
+    { label: "Cash invested", value: usd(inv.cashNeeded), note: `${usd(inv.downPayment)} down + ${usd(inv.closingCosts)} closing` },
+    { label: "Cap rate", value: `${(inv.capRate * 100).toFixed(1)}%`, note: `NOI ${usd(inv.noiAnnual)} ÷ price ${usd(inv.listPrice)}`, kind: "info" },
+    { label: "Cash-on-cash", value: inv.cashOnCash == null ? "—" : `${(inv.cashOnCash * 100).toFixed(1)}%`, note: `annual cash flow ${signed(inv.cashFlow * 12)} ÷ cash invested ${usd(inv.cashNeeded)}`, kind: "info" },
+    { label: "1% max offer", value: usd(inv.maxOffer1Pct), note: `gross monthly rent ${usd(inv.rent)} ÷ 0.01 (rent-to-price, before expenses or HOA)`, kind: "info" },
+  ];
+}
+
+export const CF_DETAILS_KEY = "cfDetailsOpen";
+

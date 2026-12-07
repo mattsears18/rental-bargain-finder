@@ -65,6 +65,38 @@ function unitRentsOf(o: Obj): number[] | undefined {
   return rents.length ? rents : undefined;
 }
 
+
+/**
+ * Normalize a Zillow HOA fee to dollars per month.
+ * Prefer monthlyHoaFee (already monthly). Otherwise hoaFee / associationFee with
+ * hoaFeeFrequency / associationFeeFrequency (monthly, quarterly, semi-annually, annually).
+ * Amounts in strings like "$250/mo" or "$1,200/year" are parsed too.
+ */
+export function parseHoaMonthly(o: Obj | undefined): number | undefined {
+  if (!o) return undefined;
+  const reso = (o.resoFacts && typeof o.resoFacts === "object" ? (o.resoFacts as Obj) : undefined) ?? o;
+  const monthly = money(o.monthlyHoaFee) ?? money(reso.monthlyHoaFee);
+  if (monthly) return monthly;
+  const raw = o.hoaFee ?? reso.hoaFee ?? o.associationFee ?? reso.associationFee ?? o.hoaFeeTotal ?? reso.hoaFeeTotal;
+  const freq = o.hoaFeeFrequency ?? reso.hoaFeeFrequency ?? o.associationFeeFrequency ?? reso.associationFeeFrequency ?? o.associationFrequency ?? reso.associationFrequency;
+  return feeToMonthly(raw, freq);
+}
+
+function feeToMonthly(raw: unknown, freq: unknown): number | undefined {
+  if (raw == null || raw === "") return undefined;
+  const s = typeof raw === "string" ? raw : "";
+  const amount = money(raw) ?? (typeof raw === "number" && raw > 0 ? raw : undefined);
+  if (amount == null) return undefined;
+  const hint = `${s} ${freq ?? ""}`.toLowerCase();
+  if (/one[- ]?time|once/.test(hint)) return undefined;
+  if (/\/?\s*(years?|annu|yr\b)/.test(hint)) return amount / 12;
+  if (/\/?\s*quarter/.test(hint)) return amount / 3;
+  if (/semi[- ]?annual|twice\s*(a|per)\s*year|bi-?annual/.test(hint)) return amount / 6;
+  if (/\/?\s*week/.test(hint)) return (amount * 52) / 12;
+  // monthly, /mo, or no frequency (Zillow monthlyHoaFee, Redfin HOA/MONTH, hoaFeeTotal)
+  return amount;
+}
+
 function taxRateOf(o: Obj): number | undefined {
   const n = num(o.propertyTaxRate ?? o.taxRate);
   return n != null && n > 0 && n < 20 ? n : undefined;
@@ -186,6 +218,7 @@ export function fromZillowObj(o: Obj, fallbackKey?: string): Listing | undefined
     taxAnnual: money(info.taxPaid ?? info.annualTax ?? info.taxAnnualAmount ?? info.propertyTaxes),
     taxAssessedValue: money(info.taxAssessedValue),
     propertyTaxRate: taxRateOf(info) ?? taxRateOf(o),
+    hoaMonthly: parseHoaMonthly(info) ?? parseHoaMonthly(o),
     originalList: originalList ?? money(info.originalList ?? info.listPriceOriginal),
     priceCuts: cuts.length ? cuts : undefined,
     description: typeof info.description === "string" ? info.description : undefined,
@@ -271,6 +304,25 @@ export function ingestSearchResponse(text: string, now = Date.now()): number {
   return found.length;
 }
 
+
+/** HOA dollars per month from visible listing facts, when the embedded JSON has none. */
+export function hoaFromDom(root: ParentNode = typeof document !== "undefined" ? document : (undefined as unknown as ParentNode)): number | undefined {
+  if (!root) return undefined;
+  const el = root as HTMLElement & Document;
+  const text = (el.innerText || el.textContent || el.body?.innerText || el.body?.textContent || "").toString();
+  const patterns = [
+    /HOA(?:\s*fee)?(?:\s*dues)?\s*[:\-]?\s*\$\s*([\d,]+(?:\.\d+)?)\s*(?:\/\s*mo(?:nth)?|a month|per month|monthly)?/i,
+    /\$\s*([\d,]+(?:\.\d+)?)\s*(?:\/\s*mo(?:nth)?|monthly)\s*(?:in\s+)?HOA/i,
+  ];
+  for (const re of patterns) {
+    const m = text.match(re);
+    if (!m) continue;
+    const n = Number(m[1].replace(/,/g, ""));
+    if (n > 0 && n < 20_000) return n;
+  }
+  return undefined;
+}
+
 function detailListing(data: unknown): Listing | undefined {
   const raw = dig(data, ["props", "pageProps", "componentProps", "gdpClientCache"]);
   let cache: unknown = raw;
@@ -291,12 +343,35 @@ function detailListing(data: unknown): Listing | undefined {
 
 // ---------- DOM ----------
 
+const CARD_SELECTOR = [
+  "article[data-testid='property-card']",
+  "article[data-test='property-card']",
+  "[data-testid='property-card']",
+  "[data-test='property-card']",
+  "article[id^='zpid_']",
+  "li[id^='zpid_']",
+  "[class*='StyledPropertyCard']",
+  "[data-bf-card]",
+].join(",");
+
 function cardNodes(): Element[] {
   const nodes = new Set<Element>();
-  document.querySelectorAll("article[data-testid='property-card'], article[id^='zpid_'], [data-test='property-card']").forEach((n) => nodes.add(n));
-  // Test fixtures from earlier phases
-  document.querySelectorAll("[data-bf-card]").forEach((n) => nodes.add(n));
-  return [...nodes];
+  document.querySelectorAll(CARD_SELECTOR).forEach((n) => nodes.add(n));
+  // Prefer the outermost card node when Zillow nests matching wrappers.
+  return [...nodes].filter((n) => ![...nodes].some((o) => o !== n && o.contains(n)));
+}
+
+/**
+ * The element to hide for a search-result card: the wrapping <li> when it holds this one
+ * card (so the results grid reflows), otherwise the card itself.
+ */
+export function cardHideTarget(el: Element): HTMLElement {
+  const li = el.closest("li");
+  if (li) {
+    const cards = li.querySelectorAll("article[data-testid='property-card'], article[data-test='property-card'], article[id^='zpid_'], [data-test='property-card'], [data-bf-card]");
+    if (cards.length <= 1) return li as HTMLElement;
+  }
+  return (el.closest("[class*='StyledPropertyCard']") as HTMLElement | null) ?? (el as HTMLElement);
 }
 
 function cardListing(el: Element): Listing | undefined {
@@ -461,6 +536,11 @@ export function readPage(): PageSnapshot {
         const rz = (document.body.textContent ?? "").match(/Rent Zestimate[^\d$]{0,40}\$\s*([\d,]+)/i);
         const v = rz && money(rz[1]);
         if (v && v >= 200 && v < 100000) current.rentZestimate = v;
+      }
+
+      if (!current.hoaMonthly) {
+        const fromDom = hoaFromDom();
+        if (fromDom) current.hoaMonthly = fromDom;
       }
       const hist = parsePriceHistoryDom();
       if (hist.length) {

@@ -187,3 +187,17 @@ describe("underwrite (what the report runs)", () => {
     expect(u.scenarios.expected.irr).toBeCloseTo(direct.irr!, 10);
   });
 });
+
+describe("HOA in the hold-period model", () => {
+  it("reduces each year's cash flow by HOA grown at expenseGrowth, and lowers IRR and profit", () => {
+    const none = modelReturns({ ...base, hoaMonthly: 0, expenseGrowth: 0.03 });
+    const hoa = modelReturns({ ...base, hoaMonthly: 200, expenseGrowth: 0.03 });
+    expect(hoa.years[0].cashFlow).toBeCloseTo(none.years[0].cashFlow - 200 * 12, 6);
+    expect(hoa.years[1].cashFlow).toBeCloseTo(none.years[1].cashFlow - 200 * 12 * 1.03, 6);
+    expect(hoa.profit).toBeCloseTo(none.profit - (200 * 12 * (1 + 1.03 + 1.03 ** 2 + 1.03 ** 3 + 1.03 ** 4)), 4);
+    expect(hoa.irr!).toBeLessThan(none.irr!);
+    const u = underwrite({ price: 150_000, rent: 1500, zip: "40475", hoaMonthly: 100 }, undefined, data)!;
+    const plain = underwrite({ price: 150_000, rent: 1500, zip: "40475" }, undefined, data)!;
+    expect(u.scenarios.expected.irr!).toBeLessThan(plain.scenarios.expected.irr!);
+  });
+});

@@ -18,6 +18,8 @@ export interface ReturnInput {
   rentMonthly: number;
   taxAnnual: number;
   insuranceAnnual: number;
+  /** Year-1 monthly HOA dues; grows with expenseGrowth. */
+  hoaMonthly?: number;
   vacancyPct: number;
   managementPct: number;
   maintenancePct: number;
@@ -112,7 +114,7 @@ export interface DealAssumptions {
 }
 export const DEFAULT_DEAL_ASSUMPTIONS: DealAssumptions;
 export function underwrite(
-  listing: { price: number; rent: number; zip?: string; zestimate?: number; taxAnnual?: number },
+  listing: { price: number; rent: number; zip?: string; zestimate?: number; taxAnnual?: number; hoaMonthly?: number },
   assumptions?: Partial<DealAssumptions>,
   data?: AppreciationData,
 ): { appreciation: Appreciation; scenarios: { conservative: ReturnResult; expected: ReturnResult; optimistic: ReturnResult } } | null;

@@ -26,6 +26,8 @@ export interface Listing {
   taxAssessedValue?: number;
   /** e.g. 0.84 meaning 0.84%. */
   propertyTaxRate?: number;
+  /** Monthly HOA dues, already normalized from Zillow's fee + frequency. */
+  hoaMonthly?: number;
   originalList?: number;
   priceCuts?: { amount: number; date?: string }[];
   description?: string;

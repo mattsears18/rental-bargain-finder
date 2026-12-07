@@ -28,7 +28,7 @@ function parse(text) {
 
 const out = [];
 for (const r of parse(readFileSync(csv, "utf8"))) {
-  const u = underwrite({ price: Number(r.price), rent: Number(r.rent), zip: r.zip }, undefined, data);
+  const u = underwrite({ price: Number(r.price), rent: Number(r.rent), zip: r.zip, hoaMonthly: Number(r.hoa) || 0 }, undefined, data);
   if (!u || u.scenarios.expected.irr == null) continue;
   const e = u.scenarios.expected;
   out.push({ ...r, irr: e.irr, cirr: u.scenarios.conservative.irr, oirr: u.scenarios.optimistic.irr, profit: e.profit, mult: e.equityMultiple, appr: u.appreciation.expected });
@@ -37,5 +37,5 @@ out.sort((a, b) => b.irr - a.irr);
 const pc = (x) => (x == null ? "n/a" : (x * 100).toFixed(1) + "%");
 console.log(`${out.length} listings with a rent estimate. Top ${n} by expected 5-yr IRR:`);
 out.slice(0, n).forEach((r, i) => {
-  console.log(`${i + 1}. ${r.address}, ${r.city} ${r.zip} (${r.county}) | $${Number(r.price).toLocaleString("en-US")} | rent $${Number(r.rent).toLocaleString("en-US")} (${r.rent_source}) | rent/price ${Number(r.ratioPct).toFixed(2)}% | IRR ${pc(r.irr)} (cons ${pc(r.cirr)}, opt ${pc(r.oirr)}) | profit $${Math.round(r.profit).toLocaleString("en-US")} | ${r.mult.toFixed(2)}x | appr ${pc(r.appr)}/yr | ${r.zillow_url || r.redfin_url}`);
+  console.log(`${i + 1}. ${r.address}, ${r.city} ${r.zip} (${r.county}) | $${Number(r.price).toLocaleString("en-US")} | rent $${Number(r.rent).toLocaleString("en-US")} (${r.rent_source}) | rent/price ${Number(r.ratioPct).toFixed(2)}% | IRR ${pc(r.irr)} (cons ${pc(r.cirr)}, opt ${pc(r.oirr)}) | profit $${Math.round(r.profit).toLocaleString("en-US")} | ${r.mult.toFixed(2)}x | HOA $${Number(r.hoa || 0).toLocaleString("en-US")}/mo | appr ${pc(r.appr)}/yr | ${r.zillow_url || r.redfin_url}`);
 });

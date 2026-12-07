@@ -4,9 +4,30 @@
  * monthly cash flow, other return metrics, the hold-period IRR line, then the FEMA flood zone. No soil, septic or slope data here.
  */
 import { ONE_PCT_LABEL } from "../lib/invest";
-import { money, pct1, pctInt, signedMoney, type PropertyView } from "../lib/property";
+import { CF_DETAILS_KEY } from "../lib/invest";
+import { money, pct1, pctInt, renderCashFlowDetails, signedMoney, type PropertyView } from "../lib/property";
 
 const HOST_ID = "bargain-finder-card-host";
+
+let cfDetailsOpen = false;
+let cfDetailsLoaded = false;
+function loadCfDetailsState() {
+  if (cfDetailsLoaded) return;
+  cfDetailsLoaded = true;
+  void chrome.storage?.local.get(CF_DETAILS_KEY).then((r) => {
+    cfDetailsOpen = r[CF_DETAILS_KEY] === true;
+  }).catch(() => undefined);
+}
+function bindCfDetails(host: HTMLElement) {
+  const d = host.shadowRoot?.querySelector("details.cf-details") as HTMLDetailsElement | null;
+  if (!d) return;
+  d.open = cfDetailsOpen;
+  d.addEventListener("toggle", () => {
+    cfDetailsOpen = d.open;
+    void chrome.storage.local.set({ [CF_DETAILS_KEY]: cfDetailsOpen }).catch(() => undefined);
+  });
+}
+
 
 const CSS = `
 :host, * { box-sizing: border-box; }
@@ -38,6 +59,18 @@ const CSS = `
 .flood.bad { color: #b3261e; font-weight: 800; }
 .flood.muted { color: #5f6368; font-weight: 500; }
 .muted { color: #5f6368; font-size: 12px; }
+
+.warn-rent { margin: 6px 0 4px; padding: 6px 8px; border-radius: 8px; background: #f6e7c1; color: #5c4308; font-size: 12px; font-weight: 650; }
+.hoa { margin: 3px 0; }
+.cf-details { margin: 8px 0 4px; border-top: 1px solid #eceff1; padding-top: 4px; }
+.cf-details summary { cursor: pointer; font-weight: 700; color: #3c4043; }
+.cf-body { margin: 6px 0 0; display: grid; gap: 3px 0; }
+.cf-row { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; font-size: 12.5px; }
+.cf-row .l { color: #5f6368; }
+.cf-row .v { font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
+.cf-row .s { grid-column: 1 / -1; color: #80868b; font-size: 11px; margin-top: -2px; }
+.cf-row.total { font-weight: 800; padding-top: 4px; border-top: 1px solid #eceff1; }
+.cf-row.info { margin-top: 2px; }
 `;
 
 export function isDetailPage(href = location.href): boolean {
@@ -72,10 +105,17 @@ export function renderInner(view: PropertyView | undefined): string {
   if (!view || !view.listing.listPrice) return `<div class="muted">Reading this listing…</div>`;
   const inv = view.invest;
   const flood = `<div class="flood ${view.flood.tone}">Flood: ${esc(view.flood.text)}</div>`;
+  const hoaLine =
+    view.hoaMonthly > 0
+      ? `<div class="line hoa">HOA <b>${money(view.hoaMonthly)}</b>/mo</div>`
+      : view.hoaUnknown
+        ? `<div class="line hoa muted">HOA unknown</div>`
+        : "";
   if (!inv) {
-    return `<div class="muted">${view.landPending ? "Looking for a rent estimate…" : "No rent estimate for this listing, so no rent ratio."}</div>${flood}`;
+    return `<div class="muted">${view.landPending ? "Looking for a rent estimate…" : "No rent estimate for this listing, so no rent ratio."}</div>${hoaLine}${flood}`;
   }
   const cf = inv.cashFlow;
+  const warning = view.rentWarning ? `<div class="warn-rent">${esc(view.rentWarning)}</div>` : "";
   return `
     <div class="hero">
       <span class="ratio">${esc(inv.ratioPct)}<small>rent / price</small></span>
@@ -83,6 +123,8 @@ export function renderInner(view: PropertyView | undefined): string {
       <span class="grade" title="Investment grade: rent ratio and cash flow">Grade ${inv.grade}</span>
     </div>
     <div class="line">Est. rent <b>${money(inv.rent)}</b>/mo <span class="muted">· ${esc(inv.rentSourceLabel)}${inv.unitsUsed > 1 ? ` · ${inv.unitsUsed} units` : ""}</span></div>
+    ${warning}
+    ${hoaLine}
     <div class="line cf">Cash flow <b class="${cf >= 0 ? "pos" : "neg"}">${signedMoney(cf)}</b>/mo</div>
     <div class="metrics">
       <span>Cash-on-cash <b>${pct1(inv.cashOnCash)}</b></span>
@@ -90,6 +132,7 @@ export function renderInner(view: PropertyView | undefined): string {
       <span>Max offer for 1% <b>${money(inv.maxOffer1Pct)}</b></span>
     </div>
     ${irrLine(view)}
+    ${renderCashFlowDetails(view.cashFlow, cfDetailsOpen)}
     ${flood}`;
 }
 
@@ -132,7 +175,9 @@ export function paintDetailCard(view: PropertyView | undefined): void {
     }
     const host = ensureHost(findCardAnchor());
     const body = host.shadowRoot?.querySelector(".body");
+    loadCfDetailsState();
     if (body) body.innerHTML = renderInner(view);
+    bindCfDetails(host);
     const wrap = host.shadowRoot?.querySelector(".card");
     if (wrap) wrap.classList.toggle("floating", findCardAnchor().floating && host.parentElement === document.body);
   } catch {
